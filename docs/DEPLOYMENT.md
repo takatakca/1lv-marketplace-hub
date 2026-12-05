@@ -1,5 +1,16 @@
 # 1LV.CA — DEPLOYMENT PLAYBOOK
 
+## 2026-12-05 — verified source receipt
+
+Published source: `5644259f795dfa13cc7659d929cfa9362a16bc9f`, [draft PR #13](https://github.com/takatakca/1lv-marketplace-hub/pull/13). Both [47546292088](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47546292088) and [47546292139](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47546292139) succeeded at that source SHA. Full runtime and pruned-dependency smoke passed; isolated database replay, function lint, **11 pgTAP files / 434 tests** and real local TAKATAK Auth/JWT/RLS passed. Runtime audit reported 0 vulnerabilities.
+
+Production remains blocked: both connector and connected-browser checks deny access to the dedicated 1LV project. No live migration, payment acceptance or deployment occurred. Keep PR #13 draft until the correct project's backup/history, live identity/RLS, signed Stripe flows, JSON health and rollback are verified. Do not redo the recovered code or mistake a source merge for production acceptance.
+
+This documentation-only follow-up names the verified code SHA above; read PR #13 for the current documentation head and its own CI. The signed AFTER receipt is [comment 7441981392](https://github.com/takatakca/1lv-marketplace-hub/pull/13#issuecomment-7441981392). Older sections below are historical.
+
+Signature: Codex — ChatGPT Work.
+
+
 ## 2026-12-05 — current deployment evidence
 
 GitHub run43641413570 on main1527406 completed packaging; SSH, upload, activation and production health steps were skipped. It does not prove a deployed release. Dedicated 1LV Supabase access remains denied. The recovery branch is for source/CI consolidation; do not activate its financial runtime until exact-project backup/history/migrations, real JWT/RLS, signed Stripe test flows, JSON health and rollback are verified.
