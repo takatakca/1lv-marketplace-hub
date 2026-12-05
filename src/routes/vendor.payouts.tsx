@@ -144,7 +144,7 @@ function Page() {
       </div>
       {demo && <PreviewModeNotice />}
 
-      {!useDemo && !vendor?.payouts_enabled && (
+      {!demo && vendor && !vendor.payouts_enabled && (
         <div className="mb-6 flex items-start gap-2 rounded-lg border border-deal/40 bg-deal/5 p-3 text-xs">
           <AlertTriangle size={16} className="mt-0.5 shrink-0 text-deal" />
           <div>
@@ -241,7 +241,9 @@ function Page() {
               </tbody>
             </table>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              Estimates only — based on delivered orders. Official payout records appear here once issued.
+              {demo
+                ? "Preview estimates only. Sign in for live payout records."
+                : "Estimated periods are derived from your real delivered orders. Official payout records appear once issued."}
             </p>
           </div>
         ) : (

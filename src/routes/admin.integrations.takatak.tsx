@@ -142,6 +142,7 @@ function Page() {
               <StatCard label="Processing" value={String(data.processing)} icon={LoaderCircle} />
               <StatCard label="Delivered" value={String(data.delivered)} icon={CircleCheckBig} accent="success" />
               <StatCard label="Failed" value={String(data.failed)} icon={TriangleAlert} accent="deal" />
+
             </div>
           </section>
 
@@ -152,6 +153,7 @@ function Page() {
               <StatCard label="Merchants synced" value={String(data.synced_merchants)} icon={Store} />
               <StatCard label="Orders synced" value={String(data.synced_orders)} icon={ShoppingBag} />
               <StatCard label="Relationships synced" value={String(data.synced_relationships)} icon={Network} />
+
             </div>
           </section>
 

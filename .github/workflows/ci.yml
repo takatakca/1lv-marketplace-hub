@@ -4,6 +4,8 @@ on:
   pull_request:
     branches:
       - main
+      - upgrade/canada-commerce-hardening
+      - upgrade/persistent-commerce-settings
   workflow_dispatch:
 
 permissions:
@@ -53,6 +55,14 @@ jobs:
         run: |
           set -euo pipefail
           npm audit --omit=dev --audit-level=high
+
+      - name: Verify cart, payment, merge and search behavior
+        run: |
+          node scripts/cart-model-tests.mjs
+          node scripts/payment-status-tests.mjs
+          node scripts/guest-payment-tests.mjs
+          node scripts/guest-cart-merge-tests.mjs
+          node --experimental-strip-types scripts/search-schema-tests.mjs
 
       - name: Enforce GROUPE TAKATAK architecture boundary
         run: npm run check:architecture

@@ -65,12 +65,15 @@ import { Route as VendorSettingsRouteImport } from './routes/vendor.settings'
 import { Route as VendorSubscriptionRouteImport } from './routes/vendor.subscription'
 import { Route as AdminIntegrationsIndexRouteImport } from './routes/admin.integrations.index'
 import { Route as AdminIntegrationsTakatakRouteImport } from './routes/admin.integrations.takatak'
+import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as VendorDisputesIndexRouteImport } from './routes/vendor.disputes.index'
 import { Route as VendorDisputesIdRouteImport } from './routes/vendor.disputes.$id'
 import { Route as VendorOrdersIndexRouteImport } from './routes/vendor.orders.index'
 import { Route as VendorOrdersIdRouteImport } from './routes/vendor.orders.$id'
 import { Route as VendorProductsIndexRouteImport } from './routes/vendor.products.index'
 import { Route as VendorProductsNewRouteImport } from './routes/vendor.products.new'
+import { Route as ApiInternalInventoryCleanupRouteImport } from './routes/api/internal/inventory.cleanup'
+import { Route as ApiInternalTakatakDrainRouteImport } from './routes/api/internal/takatak.drain'
 import { Route as ApiPublicWebhooksStripeRouteImport } from './routes/api/public/webhooks.stripe'
 import { Route as VendorProductsIdEditRouteImport } from './routes/vendor.products.$id.edit'
 
@@ -355,6 +358,11 @@ const AdminIntegrationsTakatakRoute =
     path: '/takatak',
     getParentRoute: () => AdminIntegrationsRoute,
   } as any)
+const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
+  id: '/api/public/health',
+  path: '/api/public/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VendorDisputesIndexRoute = VendorDisputesIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -384,6 +392,17 @@ const VendorProductsNewRoute = VendorProductsNewRouteImport.update({
   id: '/new',
   path: '/new',
   getParentRoute: () => VendorProductsRoute,
+} as any)
+const ApiInternalInventoryCleanupRoute =
+  ApiInternalInventoryCleanupRouteImport.update({
+    id: '/api/internal/inventory/cleanup',
+    path: '/api/internal/inventory/cleanup',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiInternalTakatakDrainRoute = ApiInternalTakatakDrainRouteImport.update({
+  id: '/api/internal/takatak/drain',
+  path: '/api/internal/takatak/drain',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicWebhooksStripeRoute = ApiPublicWebhooksStripeRouteImport.update({
   id: '/api/public/webhooks/stripe',
@@ -452,6 +471,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/vendor/': typeof VendorIndexRoute
   '/admin/integrations/takatak': typeof AdminIntegrationsTakatakRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/vendor/disputes/$id': typeof VendorDisputesIdRoute
   '/vendor/orders/$id': typeof VendorOrdersIdRoute
   '/vendor/products/new': typeof VendorProductsNewRoute
@@ -459,6 +479,8 @@ export interface FileRoutesByFullPath {
   '/vendor/disputes/': typeof VendorDisputesIndexRoute
   '/vendor/orders/': typeof VendorOrdersIndexRoute
   '/vendor/products/': typeof VendorProductsIndexRoute
+  '/api/internal/inventory/cleanup': typeof ApiInternalInventoryCleanupRoute
+  '/api/internal/takatak/drain': typeof ApiInternalTakatakDrainRoute
   '/api/public/webhooks/stripe': typeof ApiPublicWebhooksStripeRoute
   '/vendor/products/$id/edit': typeof VendorProductsIdEditRoute
 }
@@ -512,6 +534,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/vendor': typeof VendorIndexRoute
   '/admin/integrations/takatak': typeof AdminIntegrationsTakatakRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/vendor/disputes/$id': typeof VendorDisputesIdRoute
   '/vendor/orders/$id': typeof VendorOrdersIdRoute
   '/vendor/products/new': typeof VendorProductsNewRoute
@@ -519,6 +542,8 @@ export interface FileRoutesByTo {
   '/vendor/disputes': typeof VendorDisputesIndexRoute
   '/vendor/orders': typeof VendorOrdersIndexRoute
   '/vendor/products': typeof VendorProductsIndexRoute
+  '/api/internal/inventory/cleanup': typeof ApiInternalInventoryCleanupRoute
+  '/api/internal/takatak/drain': typeof ApiInternalTakatakDrainRoute
   '/api/public/webhooks/stripe': typeof ApiPublicWebhooksStripeRoute
   '/vendor/products/$id/edit': typeof VendorProductsIdEditRoute
 }
@@ -579,6 +604,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/vendor/': typeof VendorIndexRoute
   '/admin/integrations/takatak': typeof AdminIntegrationsTakatakRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/vendor/disputes/$id': typeof VendorDisputesIdRoute
   '/vendor/orders/$id': typeof VendorOrdersIdRoute
   '/vendor/products/new': typeof VendorProductsNewRoute
@@ -586,6 +612,8 @@ export interface FileRoutesById {
   '/vendor/disputes/': typeof VendorDisputesIndexRoute
   '/vendor/orders/': typeof VendorOrdersIndexRoute
   '/vendor/products/': typeof VendorProductsIndexRoute
+  '/api/internal/inventory/cleanup': typeof ApiInternalInventoryCleanupRoute
+  '/api/internal/takatak/drain': typeof ApiInternalTakatakDrainRoute
   '/api/public/webhooks/stripe': typeof ApiPublicWebhooksStripeRoute
   '/vendor/products/$id/edit': typeof VendorProductsIdEditRoute
 }
@@ -647,6 +675,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/vendor/'
     | '/admin/integrations/takatak'
+    | '/api/public/health'
     | '/vendor/disputes/$id'
     | '/vendor/orders/$id'
     | '/vendor/products/new'
@@ -654,6 +683,8 @@ export interface FileRouteTypes {
     | '/vendor/disputes/'
     | '/vendor/orders/'
     | '/vendor/products/'
+    | '/api/internal/inventory/cleanup'
+    | '/api/internal/takatak/drain'
     | '/api/public/webhooks/stripe'
     | '/vendor/products/$id/edit'
   fileRoutesByTo: FileRoutesByTo
@@ -707,6 +738,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/vendor'
     | '/admin/integrations/takatak'
+    | '/api/public/health'
     | '/vendor/disputes/$id'
     | '/vendor/orders/$id'
     | '/vendor/products/new'
@@ -714,6 +746,8 @@ export interface FileRouteTypes {
     | '/vendor/disputes'
     | '/vendor/orders'
     | '/vendor/products'
+    | '/api/internal/inventory/cleanup'
+    | '/api/internal/takatak/drain'
     | '/api/public/webhooks/stripe'
     | '/vendor/products/$id/edit'
   id:
@@ -773,6 +807,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/vendor/'
     | '/admin/integrations/takatak'
+    | '/api/public/health'
     | '/vendor/disputes/$id'
     | '/vendor/orders/$id'
     | '/vendor/products/new'
@@ -780,6 +815,8 @@ export interface FileRouteTypes {
     | '/vendor/disputes/'
     | '/vendor/orders/'
     | '/vendor/products/'
+    | '/api/internal/inventory/cleanup'
+    | '/api/internal/takatak/drain'
     | '/api/public/webhooks/stripe'
     | '/vendor/products/$id/edit'
   fileRoutesById: FileRoutesById
@@ -815,6 +852,9 @@ export interface RootRouteChildren {
   CategorySlugRoute: typeof CategorySlugRoute
   ProductSlugRoute: typeof ProductSlugRoute
   StoreSlugRoute: typeof StoreSlugRoute
+  ApiPublicHealthRoute: typeof ApiPublicHealthRoute
+  ApiInternalInventoryCleanupRoute: typeof ApiInternalInventoryCleanupRoute
+  ApiInternalTakatakDrainRoute: typeof ApiInternalTakatakDrainRoute
   ApiPublicWebhooksStripeRoute: typeof ApiPublicWebhooksStripeRoute
 }
 
@@ -1212,6 +1252,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIntegrationsTakatakRouteImport
       parentRoute: typeof AdminIntegrationsRoute
     }
+    '/api/public/health': {
+      id: '/api/public/health'
+      path: '/api/public/health'
+      fullPath: '/api/public/health'
+      preLoaderRoute: typeof ApiPublicHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/vendor/disputes/': {
       id: '/vendor/disputes/'
       path: '/'
@@ -1253,6 +1300,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/vendor/products/new'
       preLoaderRoute: typeof VendorProductsNewRouteImport
       parentRoute: typeof VendorProductsRoute
+    }
+    '/api/internal/inventory/cleanup': {
+      id: '/api/internal/inventory/cleanup'
+      path: '/api/internal/inventory/cleanup'
+      fullPath: '/api/internal/inventory/cleanup'
+      preLoaderRoute: typeof ApiInternalInventoryCleanupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/internal/takatak/drain': {
+      id: '/api/internal/takatak/drain'
+      path: '/api/internal/takatak/drain'
+      fullPath: '/api/internal/takatak/drain'
+      preLoaderRoute: typeof ApiInternalTakatakDrainRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/webhooks/stripe': {
       id: '/api/public/webhooks/stripe'
@@ -1433,6 +1494,9 @@ const rootRouteChildren: RootRouteChildren = {
   CategorySlugRoute: CategorySlugRoute,
   ProductSlugRoute: ProductSlugRoute,
   StoreSlugRoute: StoreSlugRoute,
+  ApiPublicHealthRoute: ApiPublicHealthRoute,
+  ApiInternalInventoryCleanupRoute: ApiInternalInventoryCleanupRoute,
+  ApiInternalTakatakDrainRoute: ApiInternalTakatakDrainRoute,
   ApiPublicWebhooksStripeRoute: ApiPublicWebhooksStripeRoute,
 }
 export const routeTree = rootRouteImport

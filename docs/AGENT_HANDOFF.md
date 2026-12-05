@@ -1,5 +1,16 @@
 # 1LV.CA — AGENT HANDOFF
 
+## 2026-12-05 — source recovery in progress
+
+Current main is `152740656149f7fd467bdc400aa78f438e9b6d87`. #12 merged into the commerce branch; #8 closed unmerged. Recovery branch `recovery/marketplace-consolidation-20261205` preserves both histories and reconciles their conflicting implementations. See [the signed recovery journal](RECOVERY_20261205.md) for current results; sections below are historical checkpoints, not current release certification.
+
+Targeted dependency repair removes the Zod3 router adapter and tests Zod4 through TanStack's actual URL parser / Standard Schema contract. Keep Node22/npm ci as the reproducible build; the stale Bun lockfile is removed. Validate the final SHA in both application/runtime and isolated database/JWT CI before production.
+
+Access to the exact 1LV Supabase project still fails on December5. Deployment run43641413570 packaged successfully but all remote deployment and health steps were skipped. No live migrations, payment tests, main update or deployment performed in this recovery.
+
+Signed: Codex — ChatGPT Work.
+
+
 ## 2026-10-16 — Critical runtime vulnerability remediation in progress
 
 After successful isolated database/code CI 38953845179, the new runtime audit found **5 critical and 1 high** vulnerabilities at commit `7ce2712`: TanStack Start server-function reflected XSS (GHSA-qx66-fv34-fjm8), and `source-map-js` DoS (GHSA-68fv-2mgg-jv7q). The one-time lock repair run 38954584501 failed with `ERESOLVE`: unconstrained audit fix selects `@tanstack/react-start@1.169.2` requiring Vite >=8, whereas 1LV uses Vite 7.

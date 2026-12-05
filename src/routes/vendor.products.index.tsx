@@ -56,16 +56,34 @@ function Page() {
   }, [demo, user]);
 
   const useDemo = demo;
-  const baseRows = useDemo
-    ? demoProducts.slice(0, 12).map((p, i) => ({
-        id: p.id, title: p.title,
-        status: (["active", "draft", "pending_review", "active", "rejected", "active"] as ProductStatus[])[i % 6],
-        price: Number(p.price), stock: 5 + (i * 7) % 80, category: p.category,
-      }))
-    : (items ?? []).map((p) => ({
-        id: p.id, title: p.title, status: p.status as ProductStatus,
-        price: Number(p.price), stock: p.inventory_quantity, category: p.category_slug ?? "—",
-      }));
+  const baseRows = useMemo(
+    () =>
+      useDemo
+        ? demoProducts.slice(0, 12).map((p, i) => ({
+            id: p.id,
+            title: p.title,
+            status: ([
+              "active",
+              "draft",
+              "pending_review",
+              "active",
+              "rejected",
+              "active",
+            ] as ProductStatus[])[i % 6],
+            price: Number(p.price),
+            stock: 5 + ((i * 7) % 80),
+            category: p.category,
+          }))
+        : (items ?? []).map((p) => ({
+            id: p.id,
+            title: p.title,
+            status: p.status as ProductStatus,
+            price: Number(p.price),
+            stock: p.inventory_quantity,
+            category: p.category_slug ?? "—",
+          })),
+    [items, useDemo],
+  );
 
   const categories = useMemo(() => Array.from(new Set(baseRows.map((r) => r.category))).sort(), [baseRows]);
 
@@ -187,7 +205,7 @@ function Page() {
             ) },
           ]}
           rows={rows}
-          empty="No products yet. Create your first product to get started."
+          empty="No products yet. Create your first live product to start building the catalog."
         />
       )}
     </div>

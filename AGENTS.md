@@ -19,4 +19,4 @@ Everything visual or written for TAKATAK follows `BRAND.md` (logo, colours, tagl
 
 Start with `docs/AGENT_HANDOFF.md`, `docs/TASK_QUEUE.md`, the head SHA and open PRs. Keep `WORKLOG.md` and the five docs in sync after work. Existing `.agent/CONTINUATION.md` remains historical context.
 
-**DO NOT MERGE PR #8/#12 or deploy** until the target 1LV Supabase migrations, authenticated JWT/RLS, Stripe test-mode payments, runtime security audit and MochaHost full-stack health gates are proven. Never assume GitHub CI equals production deployment. TAKATAK owns master identity; 1LV owns its own financial state and each merchant is tenant-scoped.
+**Do not activate the recovered #8/#12 financial runtime in production** until the target 1LV Supabase migrations, authenticated JWT/RLS, Stripe test-mode payments, runtime security audit and MochaHost full-stack health gates are proven. Never assume GitHub CI equals production deployment. TAKATAK owns master identity; 1LV owns its own financial state and each merchant is tenant-scoped.

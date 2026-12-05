@@ -2,6 +2,8 @@
 
 Newest first. Format: `YYYY-MM-DD | agent | branch → PR | status | what | next step`
 
+- 2026-12-05 | Codex — ChatGPT Work | recovery/marketplace-consolidation-20261205 | source validated; remote CI pending | Reconcile closed unmerged #8/#12 with main 1527406; retain account isolation, financial audit and database guards | Fresh frozen install, security audit and regression/runtime CI; no production claim
+
 - 2026-10-16 | ChatGPT | upgrade/account-cart-ui-20261014 → PR #12 | PR #12 | Pin patched TanStack Start compatible with Vite7 and override affected source-map-js; trigger locked-build security remediation | Verify bot lockfile push and exact runtime audit, no production deploy
 
 
@@ -29,3 +31,5 @@ Newest first. Format: `YYYY-MM-DD | agent | branch → PR | status | what | next
 - 2026-10-14 | ChatGPT | upgrade/account-cart-ui-20261014 → PR #12 | PR #12 | Align schema version and add guard to CI/deploy/migration workflows | Verify exact-head CI, no live migration attempted
 - 2026-10-14 | ChatGPT | upgrade/account-cart-ui-20261014 → PR #12 | PR #12 | Guard checkout on cart sync and stock; preserve cart across unpaid Stripe flows; show verified payment status | Verify exact-head CI; defer migrations and Stripe acceptance to authorized release
 - 2026-10-08 | claude (owner setup) | default branch | done | Added work log rules on main | every agent follows AGENTS.md › Work log rule
+
+- 2026-10-13 | ChatGPT (GitHub connector) | fix/main-dependency-lock-drift-20261013 → PR #11 | merged 2026-11-14 | Lock reproducibility and static-runtime recovery notes preserved from main | See current recovery handoff

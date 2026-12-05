@@ -1,5 +1,17 @@
 # 1LV.CA — ARCHITECTURE DECISIONS
 
+## 2026-12-05 — preserve advanced work and current main
+
+- Recover #8/#12 in a new branch because #8 was closed without merging; preserve the November14 main fixes and both Git parent histories.
+- Retain database-aggregated admin metrics, account-owned error/retry state, read-only historical vendor split audit, category editing/hierarchy and server-side lifecycle guards. Older overlapping changes must not replace those protections.
+- Upgrade vulnerable dependencies within the existing framework constraints; retain pinned TanStackStart1.168.60/Vite7. Remove the Zod3-only adapter and use Zod4 Standard Schema with real-router URL regression tests. [TanStack documentation](https://tanstack.com/router/latest/docs/framework/react/guide/search-params), [Zod advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
+- Use the existing dynamic latest-migration schema check instead of a stale duplicated schema literal; retain historical migration assertions and the deployment database test requirement.
+- Node22/npm/package-lock is the validated install path; remove the conflicting stale Bun lock. Explicit loopback preview avoids workspace network-interface enumeration errors without changing the production listener.
+- A successful packaging workflow with skipped deployment steps is not live acceptance.
+
+Signed: Codex — ChatGPT Work.
+
+
 Reviewed 2026-10-14. See `docs/TAKATAK_1LV_DATA_BOUNDARY.md` and `BRAND.md`.
 
 ### ADR-001: Split identity and commerce authority

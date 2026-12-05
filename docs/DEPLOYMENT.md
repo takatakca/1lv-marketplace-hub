@@ -1,5 +1,14 @@
 # 1LV.CA — DEPLOYMENT PLAYBOOK
 
+## 2026-12-05 — current deployment evidence
+
+GitHub run43641413570 on main1527406 completed packaging; SSH, upload, activation and production health steps were skipped. It does not prove a deployed release. Dedicated 1LV Supabase access remains denied. The recovery branch is for source/CI consolidation; do not activate its financial runtime until exact-project backup/history/migrations, real JWT/RLS, signed Stripe test flows, JSON health and rollback are verified.
+
+Use Node22 and npm ci with package-lock.json. The stale Bun lock selected a different dependency graph and is removed. Vite preview binds to loopback for local prerender; the production server bind is unchanged. See [RECOVERY_20261205.md](RECOVERY_20261205.md) for fresh evidence.
+
+Signed: Codex — ChatGPT Work.
+
+
 **2026-10-16 new release requirement:** schema must include migration `20261016191000_idempotent_guest_cart_merge.sql` before the new account-cart client can ship. Review and test its journal permissions, revoked legacy RPC, account-scoped replay and requests with an altered payload on isolated database. Do not run against any other TAKATAK Supabase project.
 
 

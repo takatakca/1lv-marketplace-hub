@@ -1,9 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { z } from "zod";
+import { catalogSearchSchema } from "@/lib/catalog-search-schema";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Filter, Search as SearchIcon, SlidersHorizontal, X, Sparkles } from "lucide-react";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { AppLayout } from "@/components/AppLayout";
 import { AISearchBar } from "@/components/AISearchBar";
 import { ProductGrid } from "@/components/ProductGrid";
@@ -13,21 +12,8 @@ import { usePublicCatalog } from "@/hooks/use-public-catalog";
 import { QUICK_CHIPS, toSearchNavigation } from "@/services/ai-search";
 import { searchPublicCatalogProducts } from "@/services/public-catalog";
 
-const searchSchema = z.object({
-  q: fallback(z.string(), "").default(""),
-  raw: z.string().optional(),
-  category: fallback(z.string(), "").default(""),
-  minPrice: z.number().optional(),
-  maxPrice: z.number().optional(),
-  freeShipping: fallback(z.boolean(), false).default(false),
-  canadian: fallback(z.boolean(), false).default(false),
-  rating: fallback(z.number(), 0).default(0),
-  sale: fallback(z.boolean(), false).default(false),
-  sort: fallback(z.string(), "relevance").default("relevance"),
-});
-
 export const Route = createFileRoute("/search")({
-  validateSearch: zodValidator(searchSchema),
+  validateSearch: catalogSearchSchema,
   component: SearchPage,
   head: () => ({
     meta: [

@@ -1,5 +1,15 @@
 # 1LV.CA — TASK QUEUE
 
+## 2026-12-05 — current queue
+
+1. Complete and publish the main/#8/#12 consolidation, current security fixes, URL parser regressions and schema guard repair on `recovery/marketplace-consolidation-20261205`.
+2. Require frozen Node22 install, runtime audit, full lint/build/typecheck, server smoke, isolated migration replay/pgTAP and real local TAKATAK JWT/RLS at the resulting SHA.
+3. Obtain working access to the dedicated 1LV database, inspect its actual backup/history, and complete live identity/payment/runtime acceptance before production activation. Never substitute another project's database.
+4. Continue the existing multi-tab cart and shipping-profile backlog after the current recovery is verified.
+
+Current receipt: [RECOVERY_20261205.md](RECOVERY_20261205.md). Signed: Codex — ChatGPT Work.
+
+
 **Verified code checkpoint 2026-10-16:** 39816dda18be1624dd8e1b05a2cc8f0201e71b47 (CI 38953845179 SUCCESS: 2 jobs, local migration replay and pgTAP). Production remains blocked; next tasks are runtime dependency audit, multi-tab merge concurrency QA, real 1LV database/Stripe acceptance and MochaHost release verification.
 
 **2026-10-16 checkpoint:** PR #12 includes in-progress idempotent account-guest cart merge implementation; code CI and database replay must be verified at its exact new SHA. Production Supabase still unavailable; do not apply live migration.
