@@ -1,0 +1,61 @@
+name: 1LV live production health
+
+# Read-only verification of the current public production release.
+# This is not a staging deployment and it never changes production.
+on:
+  push:
+    branches:
+      - recovery/marketplace-consolidation-20261205
+    paths:
+      - .github/workflows/production-live-health.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    name: Public site, runtime, database and live commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify current 1LV production release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          expected_main_sha="$(
+            curl --fail --silent --show-error \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              https://api.github.com/repos/takatakca/1lv-marketplace-hub/git/ref/heads/main \
+              | jq -r '.object.sha'
+          )"
+          test "${#expected_main_sha}" -eq 40
+
+          root_status="$(curl --silent --show-error --location --max-time 25 \
+            --output /tmp/1lv-root.html --write-out '%{http_code}' \
+            https://1lv.ca/ || true)"
+          health_status="$(curl --silent --show-error --location --max-time 25 \
+            --output /tmp/1lv-health.json --write-out '%{http_code}' \
+            https://1lv.ca/api/public/health || true)"
+
+          echo "1lv.ca HTTP: $root_status"
+          echo "1lv.ca/api/public/health HTTP: $health_status"
+          if [ -s /tmp/1lv-health.json ]; then
+            jq . /tmp/1lv-health.json || cat /tmp/1lv-health.json
+          fi
+
+          test "$root_status" = "200"
+          test "$health_status" = "200"
+          jq -e '.ok == true' /tmp/1lv-health.json >/dev/null
+          jq -e '.runtime == "tanstack-start"' /tmp/1lv-health.json >/dev/null
+          jq -e '.database == "ready"' /tmp/1lv-health.json >/dev/null
+          actual_revision="$(jq -r '.revision // ""' /tmp/1lv-health.json)"
+          if [ "$actual_revision" != "$expected_main_sha" ]; then
+            echo "::error::Live release $actual_revision does not match current main $expected_main_sha."
+            exit 1
+          fi
+          echo "PASS: public 1LV production is healthy and serves current main $expected_main_sha."

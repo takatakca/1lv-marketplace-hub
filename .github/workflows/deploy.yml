@@ -346,6 +346,15 @@ jobs:
         run: |
           set -euo pipefail
 
+          # Drive's 2026-11-04 hosting record identifies Coolify VPS2 as the
+          # current 1LV production target. MochaHost 1lv_node is rollback-only.
+          # Never activate that legacy target unless the owner explicitly opts in.
+          if [ "${{ vars.PRODUCTION_HOST_TARGET }}" != "mochahost" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "MochaHost SSH deployment disabled; current production target is Coolify VPS2."
+            exit 0
+          fi
+
           SHOULD_DEPLOY="false"
 
           if [ "${{ github.event_name }}" = "push" ] && \

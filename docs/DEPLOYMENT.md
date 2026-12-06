@@ -25,13 +25,16 @@ Signed: Codex — ChatGPT Work.
 
 **Current state: not deployed from stacked PR #8/#12.** Do not equate a green PR workflow with live release.
 
-## Identified environment
+## Identified environment — reconciled with the current Drive hosting record (2026-12-06)
 
-- Target website: https://1lv.ca
-- Host target documented in the repository: MochaHost/cPanel, Node.js 22, full TanStack Start runtime required.
-- Production workflow: `.github/workflows/deploy.yml` on `main`, with packaging-only option, optional `AUTO_DEPLOY_ENABLED` activation, archive, server health check and release revision.
-- Production DB workflow: `.github/workflows/migrate-production-db.yml`. **Never substitute the TAKATAK main or staging Supabase database for the dedicated 1LV project.**
-- Compile on GitHub Actions, not on the limited-capacity MochaHost terminal.
+- Production website: https://1lv.ca
+- **Current host recorded in Drive:** Coolify VPS2 (209.145.49.63), 1LV application; auto-deploy from `main`. The Drive main file last recorded all listed sites returning HTTPS 200 on 2026-11-04; this is historical evidence, not a live check for 2026-12-06.
+- **MochaHost bolonca `1lv_node`:** rollback copy only. Drive owner action O-16 says not to stop the old copy without owner approval. Keep it intact; do not deploy new releases to it.
+- `.github/workflows/deploy.yml` contains a legacy MochaHost SSH path. It is now fail-closed unless the owner explicitly sets `PRODUCTION_HOST_TARGET=mochahost`; this prevents a main push from accidentally replacing the rollback copy. It is not the Coolify deployment mechanism.
+- Coolify auto-deploy from `main` is the documented release path. The previous Coolify API token was rotated; direct agent restart/redeploy requires a new short-lived owner-provided token (Drive O-19). Do not invent or reuse old tokens.
+- `.github/workflows/production-live-health.yml` performs read-only live checks of the public site and `/api/public/health`, including exact current-main revision and database readiness.
+- Production DB workflow: `.github/workflows/migrate-production-db.yml`. **Never substitute TAKATAK main or staging Supabase for the dedicated 1LV project.**
+- Build on GitHub Actions with Node 22 and `npm ci`; do not compile on the Coolify VPS or legacy MochaHost rollback.
 
 ## Before activation
 
