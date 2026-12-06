@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Trash2, ShoppingBag, ShieldCheck, Truck, RefreshCw, Ticket } from "lucide-react";
+import { Trash2, ShoppingBag, ShieldCheck, Lock, PackageCheck, Ticket } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
 import { EmptyState } from "@/components/EmptyState";
 import { FreeShippingBar } from "@/components/FreeShippingBar";
 import { useCart } from "@/hooks/use-cart";
+import { usePublicMarketplaceSettings } from "@/hooks/use-marketplace-settings";
 import { formatCAD } from "@/lib/data";
 import { calculateShipping } from "@/lib/canada-commerce";
 
@@ -13,9 +14,18 @@ export const Route = createFileRoute("/cart")({
 });
 
 function CartPage() {
-  const { items, remove, setQty, subtotal, count } = useCart();
-  const shipping = calculateShipping(subtotal);
-  const beforeTaxTotal = +(subtotal + shipping).toFixed(2);
+  const { items, remove, setQty, subtotal, count, syncStatus, retrySync } = useCart();
+  const checkoutBlocked = syncStatus !== "ready" || items.some(
+    (item) => item.available === false || (item.maxQty !== undefined && item.qty > item.maxQty),
+  );
+  const { settings: marketplaceSettings } = usePublicMarketplaceSettings();
+  const shipping = marketplaceSettings
+    ? calculateShipping(subtotal, {
+        freeShippingThresholdCad: marketplaceSettings.free_shipping_threshold,
+        standardShippingFeeCad: marketplaceSettings.standard_shipping_fee,
+      })
+    : null;
+  const beforeTaxTotal = shipping == null ? subtotal : +(subtotal + shipping).toFixed(2);
 
   const byVendor = items.reduce<Record<string, typeof items>>((acc, item) => {
     (acc[item.vendorSlug] ??= []).push(item);
@@ -30,6 +40,18 @@ function CartPage() {
           {count} {count === 1 ? "item" : "items"}
         </p>
 
+        {syncStatus === "syncing" && (
+          <p role="status" className="mt-4 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">
+            Syncing your saved cart…
+          </p>
+        )}
+        {syncStatus === "error" && (
+          <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">
+            <span>Your saved cart could not be synchronized. Your changes remain here; retry before checkout.</span>
+            <button type="button" onClick={retrySync} className="rounded-md bg-navy px-3 py-2 font-semibold text-white">Retry cart sync</button>
+          </div>
+        )}
+
         {items.length === 0 ? (
           <div className="mt-8">
             <EmptyState
@@ -43,7 +65,12 @@ function CartPage() {
         ) : (
           <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
             <div className="space-y-4">
-              <FreeShippingBar subtotal={subtotal} />
+              {marketplaceSettings ? (
+                <FreeShippingBar
+                  subtotal={subtotal}
+                  threshold={marketplaceSettings.free_shipping_threshold}
+                />
+              ) : null}
 
               {Object.entries(byVendor).map(([vendorSlug, group]) => (
                 <div key={vendorSlug} className="overflow-hidden rounded-xl border border-border bg-card">
@@ -60,7 +87,7 @@ function CartPage() {
 
                   <ul className="divide-y divide-border">
                     {group.map((item) => (
-                      <li key={item.productId} className="flex gap-4 p-4">
+                      <li key={item.lineId} className="flex gap-4 p-4">
                         <Link to="/product/$slug" params={{ slug: item.slug }}>
                           <img
                             src={item.image}
@@ -79,6 +106,12 @@ function CartPage() {
                             {item.title}
                           </Link>
 
+                          {item.available === false && (
+                            <p role="status" className="mt-1 text-xs font-semibold text-destructive">Currently unavailable — remove this item to continue.</p>
+                          )}
+                          {item.maxQty !== undefined && item.qty > item.maxQty && (
+                            <p className="mt-1 text-xs font-semibold text-destructive">Only {item.maxQty} left in stock. Adjust quantity.</p>
+                          )}
                           {item.variant && (
                             <p className="mt-0.5 text-xs text-muted-foreground">
                               {Object.entries(item.variant)
@@ -89,19 +122,19 @@ function CartPage() {
 
                           <div className="mt-auto flex items-center justify-between gap-3 pt-3">
                             <div className="flex items-center gap-2">
-                              <label className="sr-only" htmlFor={`qty-${item.productId}`}>
+                              <label className="sr-only" htmlFor={`qty-${item.lineId}`}>
                                 Quantity for {item.title}
                               </label>
                               <input
-                                id={`qty-${item.productId}`}
+                                id={`qty-${item.lineId}`}
                                 type="number"
                                 min={1}
                                 value={item.qty}
-                                onChange={(event) => setQty(item.productId, Number(event.target.value) || 1)}
+                                onChange={(event) => setQty(item.lineId, Number(event.target.value) || 1)}
                                 className="w-16 rounded-md border border-border px-2 py-1 text-sm"
                               />
                               <button
-                                onClick={() => remove(item.productId)}
+                                onClick={() => remove(item.lineId)}
                                 className="rounded-md p-1 text-muted-foreground transition hover:bg-destructive/5 hover:text-destructive"
                                 aria-label={`Remove ${item.title}`}
                               >
@@ -138,7 +171,9 @@ function CartPage() {
                 </div>
                 <div className="flex justify-between">
                   <dt>Shipping (Canada)</dt>
-                  <dd className="font-medium">{shipping === 0 ? "Free" : formatCAD(shipping)}</dd>
+                  <dd className="font-medium">
+                    {shipping == null ? "Confirmed at checkout" : shipping === 0 ? "Free" : formatCAD(shipping)}
+                  </dd>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
                   <dt>Sales tax</dt>
@@ -147,26 +182,32 @@ function CartPage() {
               </dl>
 
               <div className="flex items-baseline justify-between">
-                <span className="font-bold text-navy">Before tax</span>
+                <span className="font-bold text-navy">{shipping == null ? "Subtotal" : "Before tax"}</span>
                 <span className="text-xl font-extrabold text-navy">{formatCAD(beforeTaxTotal)}</span>
               </div>
 
-              <Link
-                to="/checkout"
-                className="block w-full rounded-md bg-electric px-4 py-3 text-center text-sm font-bold text-electric-foreground shadow-glow transition hover:opacity-90"
-              >
-                Proceed to checkout
-              </Link>
+              {checkoutBlocked ? (
+                <button type="button" disabled className="block w-full cursor-not-allowed rounded-md bg-muted px-4 py-3 text-sm font-bold text-muted-foreground" aria-label="Checkout unavailable until cart is synchronized and in-stock">
+                  {syncStatus !== "ready" ? "Sync cart before checkout" : "Update unavailable items"}
+                </button>
+              ) : (
+                <Link
+                  to="/checkout"
+                  className="block w-full rounded-md bg-electric px-4 py-3 text-center text-sm font-bold text-electric-foreground shadow-glow transition hover:opacity-90"
+                >
+                  Proceed to checkout
+                </Link>
+              )}
 
               <div className="grid grid-cols-3 gap-2 pt-2 text-[10px] text-muted-foreground">
                 <div className="flex flex-col items-center gap-0.5 text-center">
                   <ShieldCheck size={14} className="text-success" /> Buyer protection
                 </div>
                 <div className="flex flex-col items-center gap-0.5 text-center">
-                  <Truck size={14} className="text-electric" /> Canadian delivery
+                  <Lock size={14} className="text-electric" /> Server-validated totals
                 </div>
                 <div className="flex flex-col items-center gap-0.5 text-center">
-                  <RefreshCw size={14} className="text-electric" /> 30-day returns
+                  <PackageCheck size={14} className="text-electric" /> Return terms apply
                 </div>
               </div>
 

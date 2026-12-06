@@ -303,6 +303,7 @@ export type Database = {
         Row: {
           billing_address: Json | null
           checkout_idempotency_hash: string | null
+          checkout_request_hash: string | null
           created_at: string
           inventory_committed_at: string | null
           inventory_released_at: string | null
@@ -333,6 +334,7 @@ export type Database = {
         Insert: {
           billing_address?: Json | null
           checkout_idempotency_hash?: string | null
+          checkout_request_hash?: string | null
           created_at?: string
           inventory_committed_at?: string | null
           inventory_released_at?: string | null
@@ -363,6 +365,7 @@ export type Database = {
         Update: {
           billing_address?: Json | null
           checkout_idempotency_hash?: string | null
+          checkout_request_hash?: string | null
           created_at?: string
           inventory_committed_at?: string | null
           inventory_released_at?: string | null
@@ -398,6 +401,7 @@ export type Database = {
           kind: string
           note: string | null
           payout_id: string | null
+          refund_id: string | null
           vendor_id: string
           vendor_order_id: string | null
         }
@@ -409,6 +413,7 @@ export type Database = {
           kind?: string
           note?: string | null
           payout_id?: string | null
+          refund_id?: string | null
           vendor_id: string
           vendor_order_id?: string | null
         }
@@ -420,6 +425,7 @@ export type Database = {
           kind?: string
           note?: string | null
           payout_id?: string | null
+          refund_id?: string | null
           vendor_id?: string
           vendor_order_id?: string | null
         }
@@ -1069,6 +1075,56 @@ export type Database = {
           },
         ]
       }
+      profile_consent_events: {
+        Row: {
+          captured_at: string
+          consent_revision: string
+          created_at: string
+          id: string
+          marketing_consent_revision: string | null
+          marketing_opt_in: boolean
+          privacy_accepted: boolean
+          profile_id: string
+          source: string
+          takatak_person_id: string
+          terms_accepted: boolean
+        }
+        Insert: {
+          captured_at?: string
+          consent_revision: string
+          created_at?: string
+          id?: string
+          marketing_consent_revision?: string | null
+          marketing_opt_in?: boolean
+          privacy_accepted: boolean
+          profile_id: string
+          source?: string
+          takatak_person_id: string
+          terms_accepted: boolean
+        }
+        Update: {
+          captured_at?: string
+          consent_revision?: string
+          created_at?: string
+          id?: string
+          marketing_consent_revision?: string | null
+          marketing_opt_in?: boolean
+          privacy_accepted?: boolean
+          profile_id?: string
+          source?: string
+          takatak_person_id?: string
+          terms_accepted?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_consent_events_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -1205,21 +1261,30 @@ export type Database = {
       stripe_event_log: {
         Row: {
           id: string
+          last_error: string | null
           payload: Json | null
-          processed_at: string
+          processed_at: string | null
+          status: string
           type: string
+          updated_at: string
         }
         Insert: {
           id: string
+          last_error?: string | null
           payload?: Json | null
-          processed_at?: string
+          processed_at?: string | null
+          status?: string
           type: string
+          updated_at?: string
         }
         Update: {
           id?: string
+          last_error?: string | null
           payload?: Json | null
-          processed_at?: string
+          processed_at?: string | null
+          status?: string
           type?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -1282,6 +1347,7 @@ export type Database = {
           aggregate_id: string
           aggregate_type: string
           attempt_count: number
+          claim_token: string | null
           created_at: string
           delivered_at: string | null
           event_key: string | null
@@ -1299,6 +1365,7 @@ export type Database = {
           aggregate_id: string
           aggregate_type: string
           attempt_count?: number
+          claim_token?: string | null
           created_at?: string
           delivered_at?: string | null
           event_key?: string | null
@@ -1316,6 +1383,7 @@ export type Database = {
           aggregate_id?: string
           aggregate_type?: string
           attempt_count?: number
+          claim_token?: string | null
           created_at?: string
           delivered_at?: string | null
           event_key?: string | null
@@ -1708,6 +1776,26 @@ export type Database = {
       }
     }
     Functions: {
+      claim_takatak_outbox: {
+        Args: { _limit?: number; _max_attempts?: number }
+        Returns: {
+          aggregate_id: string
+          aggregate_type: string
+          attempt_count: number
+          claim_token: string
+          event_type: string
+          id: string
+          payload: Json
+        }[]
+      }
+      claim_stripe_event: {
+        Args: { _id: string; _payload: Json; _type: string }
+        Returns: boolean
+      }
+      finalize_refund_accounting: {
+        Args: { _refund_id: string; _stripe_refund_id: string }
+        Returns: Json
+      }
       can_access_dispute: {
         Args: { _dispute_id: string; _user_id: string }
         Returns: boolean
@@ -1743,6 +1831,36 @@ export type Database = {
         }
         Returns: Json
       }
+      create_marketplace_order_locked: {
+        Args: {
+          _billing_address: Json | null
+          _customer_email: string
+          _customer_id: string | null
+          _customer_phone: string
+          _idempotency_key: string
+          _items: Json
+          _promotion_code?: string | null
+          _shipping_address: Json
+        }
+        Returns: Json
+      }
+      create_vendor_payout_atomic: {
+        Args: {
+          _eligible_through: string
+          _period_end: string
+          _period_start: string
+          _vendor_id: string
+        }
+        Returns: Json
+      }
+      get_vendor_order_for_current_user: {
+        Args: { _vendor_order_id: string }
+        Returns: Json
+      }
+      list_vendor_orders_for_current_user: {
+        Args: { _vendor_id: string }
+        Returns: Json
+      }
       lookup_guest_order: {
         Args: { _checkout_key: string; _order_number: string }
         Returns: Json
@@ -1760,7 +1878,10 @@ export type Database = {
         Returns: number
       }
       release_order_inventory: {
-        Args: { _order_id: string }
+        Args: {
+          _expected_payment_intent_id: string | null
+          _order_id: string
+        }
         Returns: boolean
       }
       reserve_order_promotion: {

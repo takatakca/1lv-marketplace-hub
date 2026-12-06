@@ -1,9 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getOptionalSupabaseUserId } from "@/integrations/supabase/optional-auth.server";
 import { verifyGuestPaymentToken } from "@/lib/guest-payment-token.server";
+import { resolveTrustedAppOrigin } from "@/lib/request-origin.server";
 
 const STRIPE_API = "https://api.stripe.com/v1";
+const STRIPE_TIMEOUT_MS = 20_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function isConfigured() {
@@ -28,6 +31,7 @@ async function stripePost(
     method: "POST",
     headers,
     body: new URLSearchParams(body).toString(),
+    signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),
   });
   const json = (await res.json()) as Record<string, unknown>;
   if (!res.ok) {
@@ -46,6 +50,7 @@ async function stripeGet(path: string): Promise<Record<string, unknown>> {
   const res = await fetch(`${STRIPE_API}${path}`, {
     method: "GET",
     headers: { Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),
   });
   const json = (await res.json()) as Record<string, unknown>;
   if (!res.ok) {
@@ -55,6 +60,93 @@ async function stripeGet(path: string): Promise<Record<string, unknown>> {
     throw new Error(message);
   }
   return json;
+}
+
+async function makePaymentIntentNonPayable(
+  paymentIntentId: string,
+  orderId: string,
+): Promise<"canceled" | "succeeded"> {
+  const intent = await stripeGet(
+    `/payment_intents/${encodeURIComponent(paymentIntentId)}`,
+  );
+  const intentId = typeof intent.id === "string" ? intent.id : "";
+  const status = typeof intent.status === "string" ? intent.status : "";
+  const metadata =
+    intent.metadata &&
+    typeof intent.metadata === "object" &&
+    !Array.isArray(intent.metadata)
+      ? (intent.metadata as Record<string, unknown>)
+      : {};
+  const stripeOrderId =
+    typeof metadata["order_id"] === "string"
+      ? String(metadata["order_id"])
+      : "";
+
+  if (intentId !== paymentIntentId || stripeOrderId !== orderId) {
+    throw new Error(
+      "Stored Stripe payment authorization does not match this order.",
+    );
+  }
+
+  if (status === "succeeded") return "succeeded";
+  if (status === "canceled") return "canceled";
+
+  const canceled = await stripePost(
+    `/payment_intents/${encodeURIComponent(paymentIntentId)}/cancel`,
+    { cancellation_reason: "abandoned" },
+    `1lv_order_${orderId}_expire_${paymentIntentId}_v1`,
+  );
+  const canceledId =
+    typeof canceled.id === "string" ? canceled.id : "";
+  const canceledStatus =
+    typeof canceled.status === "string" ? canceled.status : "";
+
+  if (canceledId !== paymentIntentId || canceledStatus !== "canceled") {
+    throw new Error(
+      "Stripe payment authorization could not be made non-payable safely.",
+    );
+  }
+
+  return "canceled";
+}
+
+async function findOpenVendorSubscriptionCheckout(
+  customerId: string,
+  vendorId: string,
+): Promise<{ url: string; plan: string | null } | null> {
+  const params = new URLSearchParams({
+    customer: customerId,
+    status: "open",
+    limit: "10",
+  });
+  const response = await stripeGet(`/checkout/sessions?${params.toString()}`);
+  const sessions = Array.isArray(response.data)
+    ? (response.data as Array<Record<string, unknown>>)
+    : [];
+
+  for (const session of sessions) {
+    if (session.mode !== "subscription" || session.status !== "open") continue;
+    const metadata =
+      session.metadata &&
+      typeof session.metadata === "object" &&
+      !Array.isArray(session.metadata)
+        ? (session.metadata as Record<string, unknown>)
+        : {};
+    if (metadata["vendor_id"] !== vendorId) continue;
+
+    const url = typeof session.url === "string" ? session.url : "";
+    if (!url.startsWith("https://checkout.stripe.com/")) continue;
+
+    return {
+      url,
+      plan:
+        typeof metadata["plan"] === "string"
+          ? String(metadata["plan"])
+          : null,
+    };
+  }
+
+  return null;
 }
 
 export type PaymentIntentResult = {
@@ -138,12 +230,35 @@ export const createPaymentIntent = createServerFn({ method: "POST" })
       new Date(order.inventory_reserved_until as string).getTime() <= Date.now();
 
     if (order.inventory_released_at || reservationExpired) {
-      if (!order.inventory_released_at && reservationExpired) {
-        await supabaseAdmin.rpc(
-          "release_order_inventory" as never,
-          { _order_id: order.id } as never,
+      if (order.stripe_payment_intent_id) {
+        const paymentState = await makePaymentIntentNonPayable(
+          order.stripe_payment_intent_id,
+          order.id,
         );
+        if (paymentState === "succeeded") {
+          return {
+            clientSecret: null,
+            pending: true,
+            reason:
+              "Stripe already reports this payment as succeeded. The order is being reconciled before any inventory is released.",
+          };
+        }
       }
+
+      if (!order.inventory_released_at && reservationExpired) {
+        const { data: released, error: releaseError } =
+          await supabaseAdmin.rpc("release_order_inventory", {
+            _order_id: order.id,
+            _expected_payment_intent_id:
+              order.stripe_payment_intent_id ?? null,
+          });
+        if (releaseError || released !== true) {
+          throw new Error(
+            "Expired checkout state changed before inventory could be released safely.",
+          );
+        }
+      }
+
       return {
         clientSecret: null,
         pending: true,
@@ -151,29 +266,136 @@ export const createPaymentIntent = createServerFn({ method: "POST" })
       };
     }
 
+    const amountCents = Math.round(Number(order.total) * 100);
+    const expectedCurrency = String(order.currency ?? "cad").toLowerCase();
+    if (!Number.isSafeInteger(amountCents) || amountCents < 50) {
+      throw new Error("Invalid payable order total.");
+    }
+
     if (order.stripe_payment_intent_id) {
       const existing = await stripeGet(
         `/payment_intents/${encodeURIComponent(order.stripe_payment_intent_id)}`,
       );
+      const existingMetadata =
+        existing.metadata &&
+        typeof existing.metadata === "object" &&
+        !Array.isArray(existing.metadata)
+          ? (existing.metadata as Record<string, unknown>)
+          : {};
+      const existingAmount = Number(existing.amount ?? NaN);
+      const existingCurrency = String(existing.currency ?? "").toLowerCase();
+      const existingOrderId =
+        typeof existingMetadata["order_id"] === "string"
+          ? existingMetadata["order_id"]
+          : "";
+      const existingStatus =
+        typeof existing.status === "string" ? existing.status : "";
+      const existingSecret =
+        typeof existing.client_secret === "string"
+          ? existing.client_secret
+          : null;
+
+      if (
+        !Number.isSafeInteger(existingAmount) ||
+        existingAmount !== amountCents ||
+        existingCurrency !== expectedCurrency ||
+        existingOrderId !== order.id
+      ) {
+        throw new Error(
+          "Stored Stripe payment authorization does not match this order.",
+        );
+      }
+
+      if (existingStatus === "canceled") {
+        const replacement = await stripePost(
+          "/payment_intents",
+          {
+            amount: String(amountCents),
+            currency: expectedCurrency,
+            "automatic_payment_methods[enabled]": "true",
+            "metadata[order_id]": order.id,
+            "metadata[order_number]": order.order_number,
+            "metadata[customer_email]": order.customer_email ?? "",
+            receipt_email: order.customer_email ?? "",
+          },
+          `1lv_order_${order.id}_payment_after_${order.stripe_payment_intent_id}_v1`,
+        );
+
+        const replacementId =
+          typeof replacement.id === "string" ? replacement.id : null;
+        const replacementSecret =
+          typeof replacement.client_secret === "string"
+            ? replacement.client_secret
+            : null;
+
+        if (!replacementId || !replacementSecret) {
+          throw new Error(
+            "Stripe did not return a valid replacement PaymentIntent.",
+          );
+        }
+
+        const { data: rebound, error: reboundError } = await supabaseAdmin
+          .from("orders")
+          .update({ stripe_payment_intent_id: replacementId })
+          .eq("id", order.id)
+          .eq(
+            "stripe_payment_intent_id",
+            order.stripe_payment_intent_id,
+          )
+          .in("payment_status", ["unpaid", "failed"])
+          .select("id, stripe_payment_intent_id")
+          .maybeSingle();
+
+        if (reboundError) {
+          throw new Error(
+            "Could not persist replacement payment authorization.",
+          );
+        }
+
+        if (!rebound) {
+          const { data: currentOrder, error: currentOrderError } =
+            await supabaseAdmin
+              .from("orders")
+              .select("stripe_payment_intent_id, payment_status")
+              .eq("id", order.id)
+              .maybeSingle();
+
+          if (
+            currentOrderError ||
+            currentOrder?.stripe_payment_intent_id !== replacementId ||
+            !["unpaid", "failed"].includes(
+              String(currentOrder?.payment_status ?? ""),
+            )
+          ) {
+            throw new Error(
+              "Replacement payment authorization could not be bound safely to the order.",
+            );
+          }
+        }
+
+        return {
+          clientSecret: replacementSecret,
+          pending: false,
+        };
+      }
+
+      if (!existingSecret) {
+        throw new Error(
+          "Stored Stripe payment authorization does not match this order.",
+        );
+      }
+
       return {
-        clientSecret:
-          typeof existing.client_secret === "string"
-            ? existing.client_secret
-            : null,
+        clientSecret: existingSecret,
         pending: false,
       };
-    }
-
-    const amountCents = Math.round(Number(order.total) * 100);
-    if (!Number.isSafeInteger(amountCents) || amountCents < 50) {
-      throw new Error("Invalid payable order total.");
     }
 
     const intent = await stripePost(
       "/payment_intents",
       {
         amount: String(amountCents),
-        currency: (order.currency ?? "cad").toLowerCase(),
+        currency: expectedCurrency,
         "automatic_payment_methods[enabled]": "true",
         "metadata[order_id]": order.id,
         "metadata[order_number]": order.order_number,
@@ -191,13 +413,35 @@ export const createPaymentIntent = createServerFn({ method: "POST" })
       throw new Error("Stripe did not return a valid PaymentIntent.");
     }
 
-    const { error: persistError } = await supabaseAdmin
-      .from("orders")
-      .update({ stripe_payment_intent_id: intentId })
-      .eq("id", order.id);
+    const { data: persistedIntent, error: persistError } =
+      await supabaseAdmin
+        .from("orders")
+        .update({ stripe_payment_intent_id: intentId })
+        .eq("id", order.id)
+        .is("stripe_payment_intent_id", null)
+        .select("id, stripe_payment_intent_id")
+        .maybeSingle();
 
     if (persistError) {
       throw new Error("Could not persist payment authorization.");
+    }
+
+    if (!persistedIntent) {
+      const { data: currentOrder, error: currentOrderError } =
+        await supabaseAdmin
+          .from("orders")
+          .select("stripe_payment_intent_id")
+          .eq("id", order.id)
+          .maybeSingle();
+
+      if (
+        currentOrderError ||
+        currentOrder?.stripe_payment_intent_id !== intentId
+      ) {
+        throw new Error(
+          "Payment authorization was created but could not be bound safely to the order.",
+        );
+      }
     }
 
     return {
@@ -233,7 +477,6 @@ export const createVendorSubscriptionCheckout = createServerFn({
     (data: {
       vendorId: string;
       plan: "starter" | "growth" | "scale";
-      returnOrigin: string;
     }) => data,
   )
   .handler(async ({ data, context }): Promise<VendorCheckoutResult> => {
@@ -252,45 +495,137 @@ export const createVendorSubscriptionCheckout = createServerFn({
 
     const { data: vendor, error } = await context.supabase
       .from("vendors")
-      .select("id, user_id, stripe_customer_id, contact_email")
+      .select(
+        "id, user_id, stripe_customer_id, stripe_subscription_id, subscription_status, subscription_plan, contact_email",
+      )
       .eq("id", data.vendorId)
       .maybeSingle();
 
     if (error || !vendor) throw new Error("Vendor not found or access denied");
     if (vendor.user_id !== context.userId) throw new Error("Forbidden");
 
+    const subscriptionStatus = String(
+      vendor.subscription_status ?? "none",
+    ).toLowerCase();
+    const terminalSubscriptionStatuses = new Set([
+      "none",
+      "canceled",
+      "incomplete_expired",
+    ]);
+    if (
+      !terminalSubscriptionStatuses.has(subscriptionStatus) ||
+      (vendor.stripe_subscription_id &&
+        !["canceled", "incomplete_expired"].includes(subscriptionStatus))
+    ) {
+      return {
+        url: null,
+        pending: true,
+        reason:
+          "An existing Stripe subscription is already active or awaiting resolution. 1LV will not create a second subscription for this vendor.",
+      };
+    }
+
     let customerId = vendor.stripe_customer_id as string | null;
     if (!customerId) {
-      const customer = await stripePost("/customers", {
-        email: vendor.contact_email ?? "",
-        "metadata[vendor_id]": vendor.id,
-        "metadata[owner_id]": context.userId,
-      });
-      customerId = customer.id as string;
+      const customer = await stripePost(
+        "/customers",
+        {
+          email: vendor.contact_email ?? "",
+          "metadata[vendor_id]": vendor.id,
+          "metadata[owner_id]": context.userId,
+        },
+        `1lv_vendor_${vendor.id}_customer_v1`,
+      );
+      const createdCustomerId =
+        typeof customer.id === "string" && customer.id.startsWith("cus_")
+          ? customer.id
+          : null;
+      if (!createdCustomerId) {
+        throw new Error("Stripe did not return a valid customer id.");
+      }
 
       const { supabaseAdmin } = await import(
         "@/integrations/supabase/client.server"
       );
-      await supabaseAdmin
-        .from("vendors")
-        .update({ stripe_customer_id: customerId })
-        .eq("id", vendor.id);
+      const { data: persistedCustomer, error: customerPersistError } =
+        await supabaseAdmin
+          .from("vendors")
+          .update({ stripe_customer_id: createdCustomerId })
+          .eq("id", vendor.id)
+          .is("stripe_customer_id", null)
+          .select("stripe_customer_id")
+          .maybeSingle();
+
+      if (customerPersistError) {
+        throw new Error("Could not persist the Stripe customer.");
+      }
+
+      if (!persistedCustomer) {
+        const { data: currentVendor, error: currentVendorError } =
+          await supabaseAdmin
+            .from("vendors")
+            .select("stripe_customer_id")
+            .eq("id", vendor.id)
+            .maybeSingle();
+
+        if (
+          currentVendorError ||
+          currentVendor?.stripe_customer_id !== createdCustomerId
+        ) {
+          throw new Error(
+            "Stripe customer was created but could not be bound safely to this vendor.",
+          );
+        }
+      }
+
+      customerId = createdCustomerId;
     }
 
-    const origin = data.returnOrigin.replace(/\/$/, "");
-    const session = await stripePost("/checkout/sessions", {
-      mode: "subscription",
-      customer: customerId,
-      "line_items[0][price]": priceId,
-      "line_items[0][quantity]": "1",
-      success_url: `${origin}/vendor/subscription?success=1`,
-      cancel_url: `${origin}/vendor/subscription?cancelled=1`,
-      "metadata[vendor_id]": vendor.id,
-      "metadata[owner_id]": context.userId,
-      "metadata[plan]": data.plan,
-      "subscription_data[metadata][vendor_id]": vendor.id,
-      "subscription_data[metadata][plan]": data.plan,
-    });
+    const openCheckout = await findOpenVendorSubscriptionCheckout(
+      customerId,
+      vendor.id,
+    );
+    if (openCheckout) {
+      if (openCheckout.plan === data.plan) {
+        return { url: openCheckout.url, pending: false };
+      }
+      return {
+        url: null,
+        pending: true,
+        reason:
+          "Another subscription checkout is already open for this vendor. Complete or let that Stripe Checkout expire before choosing a different plan.",
+      };
+    }
+
+    const request = getRequest();
+    if (!request?.url) {
+      throw new Error("Could not resolve the trusted 1LV return origin.");
+    }
+
+    const origin = resolveTrustedAppOrigin(request.url);
+    // The key only needs to collapse concurrent/retried creation attempts.
+    // Do not reuse it for an entire day: Stripe can retain idempotent results
+    // for at least 24 hours, which could otherwise resurrect an expired or
+    // completed Checkout Session on a legitimate later retry.
+    const checkoutWindow = Math.floor(Date.now() / (5 * 60_000));
+    const session = await stripePost(
+      "/checkout/sessions",
+      {
+        mode: "subscription",
+        customer: customerId,
+        client_reference_id: vendor.id,
+        "line_items[0][price]": priceId,
+        "line_items[0][quantity]": "1",
+        success_url: `${origin}/vendor/subscription?success=1`,
+        cancel_url: `${origin}/vendor/subscription?cancelled=1`,
+        "metadata[vendor_id]": vendor.id,
+        "metadata[owner_id]": context.userId,
+        "metadata[plan]": data.plan,
+        "subscription_data[metadata][vendor_id]": vendor.id,
+        "subscription_data[metadata][plan]": data.plan,
+      },
+      `1lv_vendor_${vendor.id}_subscription_checkout_${checkoutWindow}_v1`,
+    );
 
     return {
       url: typeof session.url === "string" ? session.url : null,

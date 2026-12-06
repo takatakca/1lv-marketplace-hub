@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Lock, MapPin } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
@@ -7,6 +7,7 @@ import { formatCAD } from "@/lib/data";
 import {
   CANADIAN_PROVINCES,
   calculateCanadianOrderTotals,
+  calculateEstimatedTax,
   type CanadianProvinceCode,
 } from "@/lib/canada-commerce";
 import { toast } from "sonner";
@@ -14,6 +15,7 @@ import { createOrder, type Address } from "@/services/checkout";
 import { createPaymentIntent, isStripeConfigured } from "@/services/payments";
 import { StripePaymentForm } from "@/components/StripePaymentForm";
 import { useAuth } from "@/hooks/use-auth";
+import { usePublicMarketplaceSettings } from "@/hooks/use-marketplace-settings";
 import { saveGuestPaymentContext } from "@/services/guest-payment";
 
 export const Route = createFileRoute("/checkout")({
@@ -75,12 +77,12 @@ function ProvinceField({
 
 type PricingSnapshot = {
   subtotal: number;
-  shipping: number;
+  shipping: number | null;
   taxes: number;
   discount: number;
   promotionSavings: number;
   promotionCode: string | null;
-  total: number;
+  total: number | null;
   taxLabel: string;
 };
 
@@ -92,33 +94,77 @@ type PaymentStep = {
 };
 
 function Checkout() {
-  const { items, subtotal, clear } = useCart();
+  const { items, subtotal, syncStatus, retrySync } = useCart();
   const { user } = useAuth();
+  const { settings: marketplaceSettings } = usePublicMarketplaceSettings();
   const nav = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [province, setProvince] = useState<CanadianProvinceCode>("QC");
   const [paymentStep, setPaymentStep] = useState<PaymentStep | null>(null);
   const checkoutKeyRef = useRef<string | null>(null);
+  const guestBlocked =
+    !user && marketplaceSettings?.allow_guest_checkout === false;
+  const unavailableItems = items.some(
+    (item) => item.available === false ||
+      (item.maxQty !== undefined && item.qty > item.maxQty),
+  );
+  const checkoutBlocked = syncStatus !== "ready" || unavailableItems;
+  const contactEmail =
+    user?.email && !user.email.toLowerCase().endsWith("@auth.1lv.ca")
+      ? user.email
+      : "";
 
   const preview = useMemo(
-    () => calculateCanadianOrderTotals({ subtotal, province }),
-    [subtotal, province],
+    () => marketplaceSettings
+      ? calculateCanadianOrderTotals({
+          subtotal,
+          province,
+          shipping: {
+            freeShippingThresholdCad: marketplaceSettings.free_shipping_threshold,
+            standardShippingFeeCad: marketplaceSettings.standard_shipping_fee,
+          },
+        })
+      : null,
+    [subtotal, province, marketplaceSettings],
   );
 
-  const previewPricing: PricingSnapshot = {
-    subtotal: preview.subtotal,
-    shipping: preview.shippingTotal,
-    taxes: preview.taxTotal,
-    discount: 0,
-    promotionSavings: 0,
-    promotionCode: null,
-    total: preview.total,
-    taxLabel: preview.taxProfile.taxLabel,
-  };
+  const previewPricing: PricingSnapshot = preview
+    ? {
+        subtotal: preview.subtotal,
+        shipping: preview.shippingTotal,
+        taxes: preview.taxTotal,
+        discount: 0,
+        promotionSavings: 0,
+        promotionCode: null,
+        total: preview.total,
+        taxLabel: preview.taxProfile.taxLabel,
+      }
+    : {
+        subtotal,
+        shipping: null,
+        taxes: calculateEstimatedTax(subtotal, province),
+        discount: 0,
+        promotionSavings: 0,
+        promotionCode: null,
+        total: null,
+        taxLabel: CANADIAN_PROVINCES.find((entry) => entry.code === province)?.taxLabel ?? "Tax",
+      };
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (items.length === 0 || submitting || paymentStep) return;
+    if (submitting || paymentStep) return;
+    if (syncStatus !== "ready") {
+      toast.error("Your cart has not finished syncing. Please retry before checking out.");
+      return;
+    }
+    if (unavailableItems || items.length === 0) {
+      toast.error("Review your cart: an item may be unavailable or out of stock.");
+      return;
+    }
+    if (guestBlocked) {
+      toast.error("Please sign in before checking out.");
+      return;
+    }
 
     setSubmitting(true);
     const form = new FormData(event.currentTarget);
@@ -143,6 +189,12 @@ function Checkout() {
         shipping_address: shippingAddress,
         checkout_key: checkoutKeyRef.current,
         promotion_code: get("promotion_code") || null,
+        shipping_settings: marketplaceSettings
+          ? {
+              freeShippingThresholdCad: marketplaceSettings.free_shipping_threshold,
+              standardShippingFeeCad: marketplaceSettings.standard_shipping_fee,
+            }
+          : undefined,
       });
 
       if (
@@ -184,12 +236,16 @@ function Checkout() {
         return;
       }
 
-      toast.success(
-        result.demo
-          ? "Demo order placed — Stripe setup required for live payment."
-          : "Order created — pending payment (Stripe setup required).",
+      // An unpaid order is NOT a completed purchase. Keep the cart intact
+      // so that a failed or unavailable payment cannot silently lose items.
+      toast.message(
+        result.demo ? "Demo checkout only" : "Order saved — payment pending",
+        {
+          description: result.demo
+            ? "No charge was made. Live products require configured payments."
+            : "Payment is not complete. Open the order to retry when available.",
+        },
       );
-      clear();
       nav({
         to: "/order-confirmation",
         search: {
@@ -233,7 +289,11 @@ function Checkout() {
                 clientSecret={paymentStep.clientSecret}
                 orderNumber={paymentStep.orderNumber}
                 onCancel={() => {
-                  clear();
+                  // Leaving the payment form does not pay or cancel the order.
+                  // Preserve the cart and direct shoppers to the pending order.
+                  toast.message("Payment not completed", {
+                    description: "Your order remains pending. You can retry payment from its status page.",
+                  });
                   nav({
                     to: "/order-confirmation",
                     search: {
@@ -261,7 +321,7 @@ function Checkout() {
                     type="email"
                     required
                     autoComplete="email"
-                    defaultValue={user?.email ?? ""}
+                    defaultValue={contactEmail}
                     placeholder="you@example.com"
                   />
                   <Field
@@ -274,7 +334,11 @@ function Checkout() {
                   />
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Signed-in customers keep this order in their account automatically. Guest checkout remains available.
+                  {user
+                    ? "This order will stay linked to your signed-in account."
+                    : guestBlocked
+                      ? "Current marketplace settings require you to sign in before checkout."
+                      : "Guest checkout is currently enabled; you can also sign in to keep orders in your account."}
                 </p>
               </section>
 
@@ -329,17 +393,49 @@ function Checkout() {
             </div>
 
             <OrderSummary items={items} pricing={previewPricing}>
-              <button
-                type="submit"
-                disabled={submitting || items.length === 0}
-                className="w-full rounded-md bg-electric px-4 py-3 text-sm font-bold text-electric-foreground shadow-glow transition hover:opacity-90 disabled:opacity-60"
-              >
-                {submitting
-                  ? "Processing…"
-                  : isStripeConfigured()
-                    ? `Continue to payment · ${formatCAD(preview.total)}`
-                    : `Place order · ${formatCAD(preview.total)}`}
-              </button>
+              {guestBlocked ? (
+                <Link
+                  to="/login"
+                  className="block w-full rounded-md bg-navy px-4 py-3 text-center text-sm font-bold text-navy-foreground transition hover:bg-electric"
+                >
+                  Sign in to checkout
+                </Link>
+              ) : checkoutBlocked ? (
+                <div role="status" className="space-y-2 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+                  <p className="font-medium text-navy">
+                    {syncStatus === "syncing"
+                      ? "Synchronizing your cart…"
+                      : syncStatus === "error"
+                        ? "Cart synchronization failed. No order has been placed."
+                        : "Some items are unavailable or exceed remaining stock."}
+                  </p>
+                  {syncStatus === "error" ? (
+                    <button type="button" onClick={retrySync} className="font-semibold text-electric hover:underline">
+                      Retry cart synchronization
+                    </button>
+                  ) : (
+                    <Link to="/cart" className="font-semibold text-electric hover:underline">
+                      Review your cart
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={submitting || checkoutBlocked || items.length === 0}
+                  className="w-full rounded-md bg-electric px-4 py-3 text-sm font-bold text-electric-foreground shadow-glow transition hover:opacity-90 disabled:opacity-60"
+                >
+                  {submitting
+                    ? "Processing…"
+                    : isStripeConfigured()
+                      ? preview
+                        ? `Continue to payment · ${formatCAD(preview.total)}`
+                        : "Continue to payment"
+                      : preview
+                        ? `Place order · ${formatCAD(preview.total)}`
+                        : "Place order"}
+                </button>
+              )}
             </OrderSummary>
           </form>
         )}
@@ -362,10 +458,17 @@ function OrderSummary({
       <h3 className="font-bold text-navy">Order summary</h3>
       <ul className="max-h-72 space-y-2 overflow-y-auto text-sm">
         {items.map((item) => (
-          <li key={item.productId} className="flex gap-3">
+          <li key={item.lineId} className="flex gap-3">
             <img src={item.image} alt={item.title} className="h-12 w-12 rounded-md object-cover" />
             <div className="flex-1 text-xs">
               <p className="line-clamp-2 font-medium text-navy">{item.title}</p>
+              {item.variant && (
+                <p className="text-muted-foreground">
+                  {Object.entries(item.variant)
+                    .map(([key, value]) => `${key}: ${value}`)
+                    .join(" · ")}
+                </p>
+              )}
               <p className="text-muted-foreground">Qty {item.qty}</p>
             </div>
             <span className="text-sm font-semibold">{formatCAD(item.price * item.qty)}</span>
@@ -379,7 +482,9 @@ function OrderSummary({
         </div>
         <div className="flex justify-between">
           <dt>Shipping</dt>
-          <dd>{pricing.shipping === 0 ? "Free" : formatCAD(pricing.shipping)}</dd>
+          <dd>
+            {pricing.shipping == null ? "Confirmed at checkout" : pricing.shipping === 0 ? "Free" : formatCAD(pricing.shipping)}
+          </dd>
         </div>
         {pricing.promotionSavings > 0 && (
           <div className="flex justify-between font-semibold text-success">
@@ -396,7 +501,9 @@ function OrderSummary({
       </dl>
       <div className="flex items-baseline justify-between">
         <span className="font-bold text-navy">Total</span>
-        <span className="text-xl font-extrabold text-navy">{formatCAD(pricing.total)}</span>
+        <span className="text-xl font-extrabold text-navy">
+          {pricing.total == null ? "Confirmed at checkout" : formatCAD(pricing.total)}
+        </span>
       </div>
       <p className="text-[11px] leading-relaxed text-muted-foreground">
         All amounts are in Canadian dollars. Shipping and estimated tax are confirmed before payment.

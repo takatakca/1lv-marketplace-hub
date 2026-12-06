@@ -78,7 +78,7 @@ function Account() {
           {/* Shortcuts */}
           <div className="grid gap-3 md:col-span-2 md:grid-cols-2">
             <Shortcut to="/orders" icon={<Package size={18} />} title="Orders" desc="Track and review your orders" />
-            <Shortcut to="/wishlist" icon={<Heart size={18} />} title="Wishlist" desc="Saved products" />
+            <Shortcut to="/wishlist" icon={<Heart size={18} />} title="Saved items & searches" desc="Saved products and new-match alerts" />
             <Shortcut to="/coupons" icon={<Tag size={18} />} title="Coupons" desc="Promo codes & savings" />
             <RecentlyViewedShortcut />
 
