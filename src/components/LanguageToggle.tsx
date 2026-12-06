@@ -5,12 +5,17 @@ export function LanguageToggle() {
   const [lang, setLang] = useState<"EN" | "FR">("EN");
   useEffect(() => {
     const v = (typeof window !== "undefined" && localStorage.getItem("1lvca:lang")) as "EN" | "FR" | null;
-    if (v) setLang(v);
+    if (v === "EN" || v === "FR") setLang(v);
+    if (typeof document !== "undefined") document.documentElement.lang = v === "FR" ? "fr" : "en";
   }, []);
   const next = () => {
     const n = lang === "EN" ? "FR" : "EN";
     setLang(n);
-    if (typeof window !== "undefined") localStorage.setItem("1lvca:lang", n);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("1lvca:lang", n);
+      window.dispatchEvent(new Event("1lvca:language-change"));
+    }
+    if (typeof document !== "undefined") document.documentElement.lang = n === "FR" ? "fr" : "en";
   };
   return (
     <button

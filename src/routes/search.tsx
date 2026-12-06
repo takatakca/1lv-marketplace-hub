@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { catalogSearchSchema } from "@/lib/catalog-search-schema";
 import { useState, useMemo, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Filter, Search as SearchIcon, SlidersHorizontal, X, Sparkles } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Filter, Search as SearchIcon, SlidersHorizontal, X, Sparkles, Bookmark } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
 import { AISearchBar } from "@/components/AISearchBar";
 import { ProductGrid } from "@/components/ProductGrid";
@@ -11,6 +11,10 @@ import { usePublicCategories } from "@/hooks/use-public-categories";
 import { usePublicCatalog } from "@/hooks/use-public-catalog";
 import { QUICK_CHIPS, toSearchNavigation } from "@/services/ai-search";
 import { searchPublicCatalogProducts } from "@/services/public-catalog";
+import { useAuth } from "@/hooks/use-auth";
+import { useOneLvLanguage } from "@/hooks/use-1lv-language";
+import { saveMySearch } from "@/services/saved-searches";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/search")({
   validateSearch: catalogSearchSchema,
@@ -34,6 +38,9 @@ const PRICE_CEILING = 2000;
 function SearchPage() {
   const sp = Route.useSearch();
   const navigate = Route.useNavigate();
+  const { user } = useAuth();
+  const language = useOneLvLanguage();
+  const queryClient = useQueryClient();
   const { products, demo, loading: catalogLoading } = usePublicCatalog();
   const {
     categories: publicCategories,
@@ -60,6 +67,27 @@ function SearchPage() {
   const [category, setCategory] = useState(smartCategory);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const effectiveSort: Sort = sort;
+  const canSaveSearch = Boolean(
+    term.length >= 2 || category || minPrice > 0 || maxPrice < PRICE_CEILING ||
+    caOnly || saleOnly || minRating > 0,
+  );
+  const saveSearchMutation = useMutation({
+    mutationFn: () => saveMySearch(sp.q ?? "", {
+      ...(category ? { category_slug: category } : {}),
+      ...(minPrice > 0 ? { min_price: minPrice } : {}),
+      max_price: maxPrice,
+      ...(caOnly ? { canadian_only: true } : {}),
+      ...(saleOnly ? { sale_only: true } : {}),
+      ...(minRating > 0 ? { min_rating: minRating } : {}),
+    }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["saved-searches", user?.id] });
+      toast.success(language === "FR" ? "Recherche enregistrée dans votre compte." : "Search saved to your account.");
+    },
+    onError: (error) => toast.error(
+      error instanceof Error ? error.message : (language === "FR" ? "Impossible d'enregistrer la recherche." : "Could not save this search."),
+    ),
+  });
   const quickChips = demo
     ? QUICK_CHIPS
     : QUICK_CHIPS.filter((chip) => chip.label !== "Free shipping");
@@ -331,6 +359,29 @@ function SearchPage() {
                 <option value="sold">Best sellers</option>
               </select>
             </label>
+            {!demo && canSaveSearch && (
+              user ? (
+                <button
+                  type="button"
+                  onClick={() => saveSearchMutation.mutate()}
+                  disabled={saveSearchMutation.isPending}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-electric px-3 py-1.5 text-xs font-semibold text-electric-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Bookmark size={14} />
+                  {saveSearchMutation.isPending
+                    ? (language === "FR" ? "Enregistrement…" : "Saving…")
+                    : (language === "FR" ? "Enregistrer" : "Save search")}
+                </button>
+              ) : (
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-electric px-3 py-1.5 text-xs font-semibold text-electric hover:bg-electric/5"
+                >
+                  <Bookmark size={14} />
+                  {language === "FR" ? "Connectez-vous pour enregistrer" : "Sign in to save"}
+                </Link>
+              )
+            )}
           </div>
         </div>
 

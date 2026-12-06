@@ -8,6 +8,7 @@ import { useWishlist } from "@/hooks/use-wishlist";
 import { usePublicCatalog } from "@/hooks/use-public-catalog";
 import { useAuth } from "@/hooks/use-auth";
 import { listMySavedProducts } from "@/services/saved-lists";
+import { SavedSearchesPanel } from "@/components/SavedSearchesPanel";
 
 export const Route = createFileRoute("/wishlist")({
   component: Wishlist,
@@ -37,7 +38,7 @@ function Wishlist() {
     <AppLayout>
       <div className="mx-auto max-w-7xl px-4 py-8">
         <h1 className="font-display text-3xl font-extrabold text-navy">
-          Wishlist
+          Saved items & searches
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {items.length} saved
@@ -69,6 +70,9 @@ function Wishlist() {
               to="/categories"
             />
           )}
+        </div>
+        <div className="mt-12">
+          <SavedSearchesPanel />
         </div>
       </div>
     </AppLayout>
