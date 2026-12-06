@@ -87,10 +87,16 @@ function Page() {
           ["require_vendor_approval", "Require vendor approval", "New vendor applications remain pending until reviewed."],
           ["require_product_approval", "Require product approval", "Submitted products require marketplace moderation."],
           ["allow_guest_checkout", "Allow guest checkout", "Customers may buy without creating an account."],
-          ["demo_mode", "Demo mode", "Allow signed-out admin/vendor preview with seed data. Keep disabled in production unless a preview is intentionally required."],
+          ["demo_mode", "Development demo preview", "Development-only seed data. Production always uses real accounts and live catalog data."],
         ] as const).map(([key, label, description]) => (
           <label key={key} className="flex items-start gap-3 rounded-md border border-border bg-background p-3">
-            <input type="checkbox" checked={settings[key]} onChange={(e) => set(key, e.target.checked)} className="mt-1" />
+            <input
+              type="checkbox"
+              checked={key === "demo_mode" ? import.meta.env.DEV && settings[key] : settings[key]}
+              disabled={key === "demo_mode" && !import.meta.env.DEV}
+              onChange={(e) => set(key, e.target.checked)}
+              className="mt-1 disabled:cursor-not-allowed disabled:opacity-50"
+            />
             <span>
               <span className="block text-sm font-medium text-navy">{label}</span>
               <span className="block text-xs text-muted-foreground">{description}</span>

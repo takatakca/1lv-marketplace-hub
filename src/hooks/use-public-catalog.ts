@@ -35,7 +35,8 @@ export function usePublicCatalog() {
   const liveProducts = catalogQuery.data?.products ?? EMPTY_PRODUCTS;
   const liveVendors = catalogQuery.data?.vendors ?? EMPTY_VENDORS;
   const demo = Boolean(
-    settings?.demo_mode &&
+    import.meta.env.DEV &&
+      settings?.demo_mode &&
       !catalogQuery.isPending &&
       liveProducts.length === 0 &&
       liveVendors.length === 0,
