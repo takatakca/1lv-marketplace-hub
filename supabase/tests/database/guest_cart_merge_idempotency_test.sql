@@ -31,7 +31,7 @@ select ok(
   and position('pg_advisory_xact_lock' in pg_get_functiondef(
     'public.merge_guest_cart(jsonb,uuid)'::regprocedure)) > 0,
   'new RPC is authorized and retry serialized per account');
-select is(public.get_1lv_schema_version(),'20261016191000',
+select is(public.get_1lv_schema_version(),'20261206154500',
   'required 1LV schema version matches migration');
 
 -- Real transactional replay with two separate simulated TAKATAK-authorized
