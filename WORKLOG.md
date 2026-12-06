@@ -2,6 +2,8 @@
 
 Newest first. Format: `YYYY-MM-DD | agent | branch → PR | status | what | next step`
 
+- 2026-12-06 | ChatGPT GPT-6 | recovery/marketplace-consolidation-20261205 → PR #13 | active | Benchmark eBay Canada; implement account-scoped saved searches and in-app new-product alerts; disable production demo fallbacks; verify public live health | Add code + pgTAP, run exact-head CI, update Drive/GitHub handoff; production DB/Coolify/Stripe remain owner-gated
+
 - 2026-12-05 | Codex — ChatGPT Work | recovery/marketplace-consolidation-20261205 | PR #13; source CI verified; production blocked | Reconcile closed unmerged #8/#12 with main 1527406; retain account isolation, financial audit and database guards | Source 5644259: Actions 47546292088/47546292139 green, 434 pgTAP + JWT/RLS; next exact-project access and live acceptance
 
 - 2026-10-16 | ChatGPT | upgrade/account-cart-ui-20261014 → PR #12 | PR #12 | Pin patched TanStack Start compatible with Vite7 and override affected source-map-js; trigger locked-build security remediation | Verify bot lockfile push and exact runtime audit, no production deploy
