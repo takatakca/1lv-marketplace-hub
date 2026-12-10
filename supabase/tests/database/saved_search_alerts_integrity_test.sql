@@ -110,6 +110,9 @@ insert into public.vendors (
 
 set local session_replication_role = origin;
 
+insert into public.categories (slug, name_en, name_fr, active, position)
+values ('saved-search-electronics', 'Electronics', 'Électronique', true, 0);
+
 select set_config('request.jwt.claims',jsonb_build_object(
   'sub','11111111-1111-4111-8111-111111111111',
   'role','authenticated',
@@ -125,14 +128,14 @@ create temporary table test_saved_search (id uuid);
 insert into test_saved_search
 select public.save_my_search(
   'wireless headphones',
-  '{"category_slug":"electronics","min_price":50,"max_price":120,"canadian_only":true,"sale_only":true}'::jsonb
+  '{"category_slug":"saved-search-electronics","min_price":50,"max_price":120,"canadian_only":true,"sale_only":true}'::jsonb
 );
 
 select is(
   (select id from test_saved_search),
   public.save_my_search(
     'WIRELESS HEADPHONES',
-    '{"category_slug":"electronics","min_price":50,"max_price":120,"canadian_only":true,"sale_only":true}'::jsonb
+    '{"category_slug":"saved-search-electronics","min_price":50,"max_price":120,"canadian_only":true,"sale_only":true}'::jsonb
   ),
   'duplicate normalized search returns the existing saved-search id'
 );
@@ -156,7 +159,7 @@ select lives_ok(
     'Wireless Studio Headphones',
     'Closed back wireless headphones',
     'Wireless studio audio',
-    'electronics',
+    'saved-search-electronics',
     89.99,
     129.99,
     'SEARCH-HEADPHONES-001',
@@ -265,7 +268,7 @@ select lives_ok(
     '88888888-8888-4888-8888-888888888888',
     'wireless-headphones-budget',
     'Wireless Headphones Budget',
-    'electronics',
+    'saved-search-electronics',
     99.99,
     129.99,
     'SEARCH-HEADPHONES-002',
@@ -299,7 +302,7 @@ select lives_ok(
     '88888888-8888-4888-8888-888888888888',
     'wireless-headphones-plus',
     'Wireless Headphones Plus',
-    'electronics',
+    'saved-search-electronics',
     109.99,
     149.99,
     'SEARCH-HEADPHONES-003',
