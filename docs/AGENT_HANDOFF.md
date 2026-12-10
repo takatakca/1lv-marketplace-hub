@@ -1,5 +1,9 @@
 # 1LV.CA — AGENT HANDOFF
 
+## 2026-12-10 — PR #13
+
+Resume on PR #13. The frontend and pruned runtime passed at bd42c6d. The database log exposed a missing active category in the saved-search fixture. Commit 05b7b9a supplies it. The cart now serializes shared guest operations across tabs and journals consumption atomically. The repeatable two-tab test uses a real Chromium browser and an isolated transfer callback. Read the newest PR receipt for exact-head CI and production evidence. [PR receipts](https://github.com/takatakca/1lv-marketplace-hub/pull/13).
+
 ## 2026-12-05 — verified source receipt
 
 Published source: `5644259f795dfa13cc7659d929cfa9362a16bc9f`, [draft PR #13](https://github.com/takatakca/1lv-marketplace-hub/pull/13). Both [47546292088](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47546292088) and [47546292139](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47546292139) succeeded at that source SHA. Full runtime and pruned-dependency smoke passed; isolated database replay, function lint, **11 pgTAP files / 434 tests** and real local TAKATAK Auth/JWT/RLS passed. Runtime audit reported 0 vulnerabilities.

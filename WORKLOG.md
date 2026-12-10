@@ -2,7 +2,7 @@
 
 Newest first. Format: `YYYY-MM-DD | agent | branch → PR | status | what | next step`
 
-- 2026-12-10 | Codex | recovery/marketplace-consolidation-20261205 → PR #13 | active | Correct CI demo guard and saved-search pgTAP plan from run 47671549274 | Verify full CI on updated branch and record production gates
+- 2026-12-10 | Codex | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13; production blocked | Correct CI demo guard, saved-search plan/category and concurrent guest-cart transfer; local two-tab Chromium tests passed | See PR receipts for final CI and public health; dedicated database access, Coolify, SMTP and signed payment acceptance remain open
 
 - 2026-12-06 | ChatGPT GPT-6 | recovery/marketplace-consolidation-20261205 → PR #13 | active | Benchmark eBay Canada; implement account-scoped saved searches and in-app new-product alerts; disable production demo fallbacks; verify public live health | Add code + pgTAP, run exact-head CI, update Drive/GitHub handoff; production DB/Coolify/Stripe remain owner-gated
 

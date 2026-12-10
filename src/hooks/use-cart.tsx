@@ -17,16 +17,14 @@ import {
   CART_STORAGE_KEY,
   isLiveProductId,
   normalizeCartVariant,
-  restoreCartItems,
   type CartChange,
   type CartItem,
 } from "@/lib/cart-model";
-import { remainingGuestLines } from "@/lib/cart-merge-intent";
+import { changeGuestCart, readGuestCart, reconcileGuestCart } from "@/lib/guest-cart-storage";
 import {
   clearAccountCart,
-  completeGuestCartMerge,
   listAccountCartItems,
-  mergeGuestCartIntoAccount,
+  transferGuestCart,
   setAccountCartItem,
 } from "@/services/account-cart";
 
@@ -56,29 +54,6 @@ type CartContextValue = {
 };
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
-
-function readGuestCart(): CartItem[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
-    return raw ? restoreCartItems(JSON.parse(raw) as unknown) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeGuestCart(items: CartItem[]): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    if (items.length === 0) window.localStorage.removeItem(CART_STORAGE_KEY);
-    else window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
-    return true;
-  } catch {
-    // Guest-only shopping remains in memory, but an acknowledged account merge
-    // must retain its durable attempt until guest-cart storage is saved.
-    return false;
-  }
-}
 
 function replayCartChanges(items: CartItem[], changes: CartChange[]): CartItem[] {
   return changes.reduce(applyCartChange, items);
@@ -180,10 +155,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
       accountRef.current = null;
       serverItemsRef.current = [];
       pendingRef.current = [];
-      show(readGuestCart());
+      const refreshGuest = () => {
+        try {
+          show(readGuestCart());
+        } catch {
+          show([]);
+        }
+      };
+      const onStorage = (event: StorageEvent) => {
+        if (event.key === CART_STORAGE_KEY || event.key === null) refreshGuest();
+      };
+      refreshGuest();
+      window.addEventListener("storage", onStorage);
       readyRef.current = true;
       setSyncStatus("ready");
-      return;
+      return () => window.removeEventListener("storage", onStorage);
     }
 
     if (accountRef.current !== userId) {
@@ -196,22 +182,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     void (async () => {
       try {
-        const guestItems = readGuestCart();
-        const eligible = guestItems.filter((item) =>
-          isLiveProductId(item.productId) &&
-          (!item.variantId || isLiveProductId(item.variantId)),
-        );
-        // A previously committed-but-unacknowledged merge is recovered with
-        // its original key/payload, even when eligible is now empty.
-        const attempted = await mergeGuestCartIntoAccount(eligible, userId);
-        if (attempted) {
-          const remaining = remainingGuestLines(readGuestCart(), attempted);
-          if (!writeGuestCart(remaining)) {
-            throw new Error("Could not save guest-cart reconciliation. Retry safely with the same merge key.");
-          }
-          completeGuestCartMerge(attempted);
-          if (generation !== generationRef.current) return;
-        }
+        await reconcileGuestCart(userId, transferGuestCart, () => generation === generationRef.current);
+        if (generation !== generationRef.current) return;
 
         const canonical = await listAccountCartItems();
         if (generation !== generationRef.current) return;
@@ -224,7 +196,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (generation !== generationRef.current) return;
         console.error("[1LV cart] Unable to load saved cart:", error);
         // Preserve guest intent for a later merge, never silently discard it.
-        show(replayCartChanges(readGuestCart(), pendingRef.current));
+        show(replayCartChanges(serverItemsRef.current, pendingRef.current));
         setSyncStatus("error");
       }
     })();
@@ -239,7 +211,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     show(next);
 
     if (!userId) {
-      writeGuestCart(next);
+      const generation = generationRef.current;
+      void changeGuestCart(change).then((saved) => {
+        if (generation === generationRef.current) show(saved);
+      }).catch(() => {
+        if (generation === generationRef.current) {
+          toast.info("Guest cart changes are available in this tab only.");
+        }
+      });
       return;
     }
 

@@ -1,5 +1,9 @@
 # 1LV.CA — ARCHITECTURE DECISIONS
 
+## 2026-12-10 — PR #13
+
+Shared guest transfers and guest mutations use the same origin-wide Web Lock. The cart snapshot records the consumed merge ID with the remaining lines in a single storage write. An interrupted cleanup can therefore be retried safely. Legacy cart arrays remain readable. The transfer uses the session token belonging to the journal owner. A browser lacking Web Locks can browse an account cart, while transfer of an existing guest cart requires lock support. [PR receipts](https://github.com/takatakca/1lv-marketplace-hub/pull/13).
+
 ## 2026-12-05 — verified source receipt
 
 Published source: `5644259f795dfa13cc7659d929cfa9362a16bc9f`, [draft PR #13](https://github.com/takatakca/1lv-marketplace-hub/pull/13). Both [47546292088](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47546292088) and [47546292139](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47546292139) succeeded at that source SHA. Full runtime and pruned-dependency smoke passed; isolated database replay, function lint, **11 pgTAP files / 434 tests** and real local TAKATAK Auth/JWT/RLS passed. Runtime audit reported 0 vulnerabilities.

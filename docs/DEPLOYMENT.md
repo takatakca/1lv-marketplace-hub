@@ -1,5 +1,9 @@
 # 1LV.CA — DEPLOYMENT PLAYBOOK
 
+## 2026-12-10 — PR #13
+
+Coolify VPS2 and the protected 1LV database remain the release targets described below. The Supabase connector again denied access to the dedicated source project. Keep the rollback copy and verify the full JSON health contract against the current main SHA before certifying production. A December 6 probe received HTTP 200 with a non-JSON body. The latest read-only probe and exact-head CI results are recorded on PR #13. No production migration or payment was performed in this work. [PR receipts](https://github.com/takatakca/1lv-marketplace-hub/pull/13).
+
 ## 2026-12-05 — verified source receipt
 
 Published source: `5644259f795dfa13cc7659d929cfa9362a16bc9f`, [draft PR #13](https://github.com/takatakca/1lv-marketplace-hub/pull/13). Both [47546292088](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47546292088) and [47546292139](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47546292139) succeeded at that source SHA. Full runtime and pruned-dependency smoke passed; isolated database replay, function lint, **11 pgTAP files / 434 tests** and real local TAKATAK Auth/JWT/RLS passed. Runtime audit reported 0 vulnerabilities.
