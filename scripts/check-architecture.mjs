@@ -2828,7 +2828,7 @@ if (
 }
 
 if (
-  !demoMode.includes("return !user;") ||
+  !demoMode.includes("return import.meta.env.DEV && !user;") ||
   demoMode.includes("hasRealData") ||
   demoMode.includes("!hasRealData")
 ) {
