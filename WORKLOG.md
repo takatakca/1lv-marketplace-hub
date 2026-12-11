@@ -1,6 +1,6 @@
 # Work log
 
-- 2026-12-11 | ChatGPT GPT-6 | recovery/marketplace-consolidation-20261205 → PR #13 | active | Slot 2 live audit: verified current PR CI, public homepage response, market competitors, and missing outbox secret | Record exact evidence, preserve production gates, and finish with explicit owner blockers
+- 2026-12-11 | ChatGPT GPT-6 | recovery/marketplace-consolidation-20261205 → PR #13 | audit documented; PR head CI green; production blocked | Added `docs/ROTATION_SLOT_2_LIVE_AUDIT_20261211.md`; verified homepage title, PR checks and outbox workflow failure due missing `TAKATAK_DRAIN_CRON_SECRET`; Google Drive integration is disabled by admin | Owner to configure approved Actions secret, grant dedicated 1LV Supabase access, complete signed Stripe/Auth/RLS/rollback acceptance, and request admin enablement of Drive
 
 Newest first. Format: `YYYY-MM-DD | agent | branch → PR | status | what | next step`
 
