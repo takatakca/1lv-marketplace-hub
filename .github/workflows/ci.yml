@@ -67,6 +67,7 @@ jobs:
           node --experimental-strip-types scripts/language-tests.mjs
           node --experimental-strip-types scripts/privacy-preferences-tests.mjs
           node scripts/checkout-language-tests.mjs
+          node scripts/coupons-tests.mjs
           node scripts/shipping-address-tests.mjs
           CHROME_BIN="$(command -v google-chrome)" node scripts/guest-cart-browser-tests.mjs
           node --experimental-strip-types scripts/search-schema-tests.mjs

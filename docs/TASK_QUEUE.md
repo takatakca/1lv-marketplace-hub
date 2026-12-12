@@ -2,6 +2,8 @@
 
 ## 2026-12-12 UTC — PR #13
 
+Local accessibility checks on the six rendered cart and checkout views found no automated violations in the rules tested. Color contrast, layout, touch, assistive navigation and the live delivery flow still require verification. Keep the release gates below.
+
 Prepared on [draft PR #13](https://github.com/takatakca/1lv-marketplace-hub/pull/13) for isolated acceptance. P1 addresses and paid cart reconciliation now have database, client and regression coverage. Confirm real account isolation and guest return after an approved release. Test multilingual interactions on a phone, including assistive navigation and account switching. Browser tab access was excluded from this session.
 
 Matt controls access to the exact source, a verified backup and restore, target confirmation for private PostgreSQL on Coolify, protected secrets, authorization for live payment and mail acceptance, merge and deployment. Preserve the rollback host. Validate a signed payment through inventory, receipt and refund, then verify the drain, tenant isolation, exact public JSON revision, database readiness and rollback. Older stacked-branch priorities below are historical.

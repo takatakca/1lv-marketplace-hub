@@ -23,7 +23,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { canAccessAdmin, canAccessVendor } from "@/lib/roles";
 import { categories as demoCategoryMeta } from "@/lib/data";
 import { usePublicCategories } from "@/hooks/use-public-categories";
-import { FREE_SHIPPING_THRESHOLD_CAD } from "@/lib/canada-commerce";
 import { usePublicMarketplaceSettings } from "@/hooks/use-marketplace-settings";
 
 export function Header() {
@@ -40,22 +39,22 @@ export function Header() {
   const { categories: publicCategories } = usePublicCategories();
   const rootCategories = publicCategories.filter((category) => category.parent_slug === null);
   const navigationCategories = rootCategories.length > 0 ? rootCategories : publicCategories;
-  const freeShippingThreshold =
-    marketplaceSettings?.free_shipping_threshold ?? FREE_SHIPPING_THRESHOLD_CAD;
-
-  const shipping = formatLocalizedCAD(freeShippingThreshold, language);
+  const shipping = marketplaceSettings
+    ? formatLocalizedCAD(marketplaceSettings.free_shipping_threshold, language)
+    : null;
   return (
     <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
       {/* Top promo strip */}
       <div className="bg-navy text-navy-foreground">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5 text-xs">
           <span className="hidden sm:inline">
-            {t(
-              "Canada · Free shipping on eligible orders from ",
-              "Canada · Livraison gratuite sur les commandes admissibles dès ",
-              "Canadá · Envío gratis en pedidos elegibles a partir de ",
-            )}
-            {shipping}
+            {shipping
+              ? t(
+                  `Canada · Free shipping on eligible orders from ${shipping}`,
+                  `Canada · Livraison gratuite sur les commandes admissibles dès ${shipping}`,
+                  `Canadá · Envío gratis en pedidos elegibles a partir de ${shipping}`,
+                )
+              : t("Checkout in CAD", "Paiement en CAD", "Pago en CAD")}
           </span>
           <span className="sm:hidden">
             {t("Checkout in CAD", "Paiement en CAD", "Pago en CAD")}

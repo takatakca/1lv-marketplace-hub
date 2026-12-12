@@ -1,8 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import {
-  FREE_SHIPPING_THRESHOLD_CAD,
-  STANDARD_SHIPPING_FEE_CAD,
-} from "@/lib/canada-commerce";
 
 export type PublicMarketplaceSettings = {
   marketplace_name: string;
@@ -15,75 +11,49 @@ export type PublicMarketplaceSettings = {
   require_product_approval: boolean;
 };
 
-export const PUBLIC_MARKETPLACE_DEFAULTS: PublicMarketplaceSettings = {
-  marketplace_name: "1LV.CA",
-  support_email: "support@1lv.ca",
-  free_shipping_threshold: FREE_SHIPPING_THRESHOLD_CAD,
-  standard_shipping_fee: STANDARD_SHIPPING_FEE_CAD,
-  allow_guest_checkout: true,
-  demo_mode: false,
-  require_vendor_approval: true,
-  require_product_approval: true,
-};
+// A missing quote or guest policy must never look like a live price or permission.
+function money(value: unknown): number {
+  if (typeof value !== "number" && typeof value !== "string") return NaN;
+  if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(String(value))) return NaN;
+  return Number(value);
+}
 
 export const getPublicMarketplaceSettings = createServerFn({ method: "GET" }).handler(
   async (): Promise<PublicMarketplaceSettings> => {
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data, error } = await supabaseAdmin.rpc(
-        "get_public_marketplace_settings" as never,
-      );
-      if (error) throw error;
-
-      const raw = (Array.isArray(data) ? data[0] : data) as
-        | Partial<PublicMarketplaceSettings>
-        | null
-        | undefined;
-      if (!raw) return PUBLIC_MARKETPLACE_DEFAULTS;
-
-      const threshold = Number(raw.free_shipping_threshold);
-      const fee = Number(raw.standard_shipping_fee);
-
-      return {
-        marketplace_name:
-          typeof raw.marketplace_name === "string" && raw.marketplace_name.trim()
-            ? raw.marketplace_name.trim()
-            : PUBLIC_MARKETPLACE_DEFAULTS.marketplace_name,
-        support_email:
-          typeof raw.support_email === "string" && raw.support_email.trim()
-            ? raw.support_email.trim()
-            : PUBLIC_MARKETPLACE_DEFAULTS.support_email,
-        free_shipping_threshold:
-          Number.isFinite(threshold) && threshold >= 0
-            ? threshold
-            : PUBLIC_MARKETPLACE_DEFAULTS.free_shipping_threshold,
-        standard_shipping_fee:
-          Number.isFinite(fee) && fee >= 0
-            ? fee
-            : PUBLIC_MARKETPLACE_DEFAULTS.standard_shipping_fee,
-        allow_guest_checkout:
-          typeof raw.allow_guest_checkout === "boolean"
-            ? raw.allow_guest_checkout
-            : PUBLIC_MARKETPLACE_DEFAULTS.allow_guest_checkout,
-        demo_mode:
-          typeof raw.demo_mode === "boolean"
-            ? raw.demo_mode
-            : PUBLIC_MARKETPLACE_DEFAULTS.demo_mode,
-        require_vendor_approval:
-          typeof raw.require_vendor_approval === "boolean"
-            ? raw.require_vendor_approval
-            : PUBLIC_MARKETPLACE_DEFAULTS.require_vendor_approval,
-        require_product_approval:
-          typeof raw.require_product_approval === "boolean"
-            ? raw.require_product_approval
-            : PUBLIC_MARKETPLACE_DEFAULTS.require_product_approval,
-      };
-    } catch (error) {
-      console.warn(
-        "[marketplace-settings] Public settings unavailable; using safe defaults:",
-        error instanceof Error ? error.message : "unknown_error",
-      );
-      return PUBLIC_MARKETPLACE_DEFAULTS;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: response, error } = await supabaseAdmin.rpc(
+      "get_public_marketplace_settings" as never,
+    );
+    const data: unknown = response;
+    const row = (
+      Array.isArray(data) ? (data.length === 1 ? data[0] : null) : data
+    ) as Partial<PublicMarketplaceSettings> | null;
+    const threshold = money(row?.free_shipping_threshold);
+    const fee = money(row?.standard_shipping_fee);
+    if (
+      error ||
+      !row ||
+      !Number.isFinite(threshold) ||
+      !Number.isFinite(fee) ||
+      typeof row.allow_guest_checkout !== "boolean"
+    ) {
+      throw new Error("Marketplace shipping settings unavailable.");
     }
+    return {
+      marketplace_name:
+        typeof row.marketplace_name === "string" && row.marketplace_name.trim()
+          ? row.marketplace_name.trim()
+          : "1LV.CA",
+      support_email:
+        typeof row.support_email === "string" && row.support_email.trim()
+          ? row.support_email.trim()
+          : "support@1lv.ca",
+      free_shipping_threshold: threshold,
+      standard_shipping_fee: fee,
+      allow_guest_checkout: row.allow_guest_checkout,
+      demo_mode: row.demo_mode === true,
+      require_vendor_approval: row.require_vendor_approval !== false,
+      require_product_approval: row.require_product_approval !== false,
+    };
   },
 );

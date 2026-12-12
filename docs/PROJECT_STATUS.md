@@ -2,6 +2,8 @@
 
 ## 2026-12-12 UTC — PR #13
 
+The [full CI](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/48933681030) and [build validation](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/48933681031) passed at bd5aba9, including 537 SQL assertions and two authorized local JWTs. The follow-up removes unverified delivery rates and distinguishes failed promotion lookups from empty results. The latest PR comment tracks the final commit.
+
 Draft source now covers revision-safe paid cart cleanup, saved Canadian addresses, the service-role checkout correction, tax on delivery, SMTP receipt claims and trilingual shopping essentials. The receipt adapter and signed event tests are offline. Local tests use fixtures. See the latest [PR #13 check results](https://github.com/takatakca/1lv-marketplace-hub/pull/13) for the final commit and hosted runs.
 
 Production is unverified. [Public probe](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47671544041/job/150497135769) returned the storefront HTML for the health URL at 04:43 UTC. [Scheduled drain](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/48922292711) stopped at the missing repository secret. Dedicated project access is still denied. Drive notes are writable again.

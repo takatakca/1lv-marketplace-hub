@@ -2,6 +2,8 @@
 
 ## 2026-12-12 UTC — PR #13
 
+Shipping and promotions now use the current settings response. The checkout form retains its inputs and allows retry when prices or guest permissions are missing. Never substitute the old default quote. The [isolated database job](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/48933681030/job/150501800869) passed on bd5aba9.
+
 Continue draft [PR #13](https://github.com/takatakca/1lv-marketplace-hub/pull/13) on `recovery/marketplace-consolidation-20261205`. Read the newest PR comment and the 1LV recovery journal on Drive for the exact verified commit and remaining gates. This update supersedes the older note reporting a disabled Drive connector. No production change, payment or message was sent.
 
 The checkout engine contained a call to a retired bulk inventory release routine that was forbidden to the application role. The 040500 migration removes exactly that call and fails on unexpected source drift. Preserve the restricted grants and separate intent-aware cleanup. A service-role test now exercises checkout. The payment webhook rejects terminal-state overwrites and retries failed database acknowledgements. Local tests exercise signed events and simulated SMTP without external delivery. Review the three migrations and the deployment checklist below before any activation.

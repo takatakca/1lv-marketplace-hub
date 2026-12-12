@@ -2,6 +2,8 @@
 
 ## 2026-12-12 UTC — PR #13
 
+A zero shipping fee or threshold is valid. Missing, malformed and failed settings responses do not authorize a guest checkout or provide a quote. The shopper can retry in the same form. An unavailable promotion list has its own error state.
+
 Only a newly created order can bind a cart revision. Unchanged product, variant, quantity and revision must agree. Locks, missing proof, active guest merges and legacy rows favor keeping items. For guests the original checkout capability and exact paid order are required. A verified webhook transition with committed stock enables reconciliation. Refunded orders cannot be overwritten by a late success.
 
 Address storage is opt-in with ten entries per authorized account, no order backfill and no browser copy. A mismatched expected account fails even with a valid new session. Product and search histories are off by default. The invitation offers no invented discount. The language preference, essential checkout and login storage are separate.

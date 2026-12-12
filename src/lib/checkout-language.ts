@@ -89,6 +89,21 @@ export function checkoutText(language: OneLvLanguage) {
     summary: t("Order summary", "Sommaire de la commande", "Resumen del pedido"),
     quantity: t("Quantity", "Quantité", "Cantidad"),
     subtotal: t("Subtotal", "Sous-total", "Subtotal"),
+    checkingRates: t(
+      "Checking delivery rates…",
+      "Vérification des frais de livraison…",
+      "Consultando las tarifas de envío…",
+    ),
+    ratesUnavailable: t(
+      "Delivery rates are unavailable. Try again before placing your order.",
+      "Les frais de livraison sont indisponibles. Réessayez avant de passer la commande.",
+      "No se pudieron consultar las tarifas de envío. Inténtalo de nuevo antes de hacer el pedido.",
+    ),
+    retryRates: t(
+      "Check delivery rates again",
+      "Revérifier les frais de livraison",
+      "Volver a consultar las tarifas",
+    ),
     shipping: t("Shipping", "Livraison", "Envío"),
     free: t("Free", "Gratuite", "Gratis"),
     confirmed: t(

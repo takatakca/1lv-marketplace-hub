@@ -2,6 +2,8 @@
 
 ## 2026-12-12 UTC — PR #13
 
+The public settings RPC must return exactly one valid threshold, shipping fee and guest policy. Check free, paid and unavailable shipping states and confirm the order amount matches the server calculation before release.
+
 Do not activate before Matt approves. The app still uses the dedicated 1LV Supabase API and Auth contract. A private PostgreSQL instance by itself does not provide that contract. Reconcile grants, identity, storage, RPCs and the migration ledger on the approved target after verifying restoration. The expected schema marker is `20261212041500`. New migrations end in `040500` (checkout and cart), `041000` (saved addresses) and `041500` (receipts). Stop on source drift. Do not grant the retired bulk inventory function.
 
 Keep `TAKATAK_DRAIN_CRON_SECRET` synchronized between the protected Actions secret and the server. Set server-only `ORDER_RECEIPTS_SMTP_ENABLED=true`, `SMTP_HOST`, `SMTP_PORT` (587 with required STARTTLS or 465 with TLS), `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM` (one bare mailbox) in the approved runtime. The readiness check validates configuration without connecting. CI uses non-routable fixtures. Ensure automatic provider receipts will not duplicate app receipts before acceptance.

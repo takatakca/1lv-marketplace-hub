@@ -4,9 +4,7 @@ import {
   type PublicMarketplaceSettings,
 } from "@/lib/public-marketplace-settings.functions";
 
-const PUBLIC_MARKETPLACE_SETTINGS_QUERY_KEY = [
-  "public-marketplace-settings",
-] as const;
+const PUBLIC_MARKETPLACE_SETTINGS_QUERY_KEY = ["public-marketplace-settings"] as const;
 
 export function usePublicMarketplaceSettings() {
   const query = useQuery<PublicMarketplaceSettings>({
@@ -19,7 +17,8 @@ export function usePublicMarketplaceSettings() {
   });
 
   return {
-    settings: query.data ?? null,
+    settings: query.isError ? null : (query.data ?? null),
+    retry: query.refetch,
     loading: query.isPending,
     error:
       query.error instanceof Error

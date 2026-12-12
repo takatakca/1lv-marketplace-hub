@@ -115,7 +115,11 @@ function CheckoutSession({ user }: { user: ReturnType<typeof useAuth>["user"] })
   const language = useOneLvLanguage();
   const t = checkoutText(language);
   const { items, subtotal, syncStatus, retrySync } = useCart();
-  const { settings: marketplaceSettings } = usePublicMarketplaceSettings();
+  const {
+    settings: marketplaceSettings,
+    loading: checkingRates,
+    retry: retryRates,
+  } = usePublicMarketplaceSettings();
   const nav = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [province, setProvince] = useState<CanadianProvinceCode>("QC");
@@ -179,6 +183,10 @@ function CheckoutSession({ user }: { user: ReturnType<typeof useAuth>["user"] })
     }
     if (unavailableItems || items.length === 0) {
       toast.error(items.length === 0 ? t.empty : t.stockError);
+      return;
+    }
+    if (!marketplaceSettings) {
+      toast.error(checkingRates ? t.checkingRates : t.ratesUnavailable);
       return;
     }
     if (guestBlocked) {
@@ -351,7 +359,13 @@ function CheckoutSession({ user }: { user: ReturnType<typeof useAuth>["user"] })
                 />
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                {user ? t.linked : guestBlocked ? t.signInRequired : t.guest}
+                {user
+                  ? t.linked
+                  : !marketplaceSettings
+                    ? null
+                    : guestBlocked
+                      ? t.signInRequired
+                      : t.guest}
               </p>
             </section>
 
@@ -419,7 +433,20 @@ function CheckoutSession({ user }: { user: ReturnType<typeof useAuth>["user"] })
           </div>
 
           <OrderSummary t={t} items={items} pricing={previewPricing}>
-            {guestBlocked ? (
+            {!marketplaceSettings && items.length > 0 ? (
+              <div role="status" className="space-y-2 text-sm">
+                <p>{checkingRates ? t.checkingRates : t.ratesUnavailable}</p>
+                {!checkingRates && (
+                  <button
+                    type="button"
+                    onClick={() => void retryRates()}
+                    className="min-h-11 font-semibold text-electric hover:underline"
+                  >
+                    {t.retryRates}
+                  </button>
+                )}
+              </div>
+            ) : guestBlocked ? (
               <Link
                 to="/login"
                 className="block w-full rounded-md bg-navy px-4 py-3 text-center text-sm font-bold text-navy-foreground transition hover:bg-electric"

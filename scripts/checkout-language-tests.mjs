@@ -25,6 +25,8 @@ const settings = {
   allow_guest_checkout: true,
 };
 let language, cart, user, stripe, configured;
+let quote = settings;
+let checkingRates = false;
 const imports = {
   react,
   "react/jsx-runtime": runtime,
@@ -40,7 +42,13 @@ const imports = {
   },
   "@/hooks/use-auth": { useAuth: () => ({ user }) },
   "@/hooks/use-cart": { useCart: () => cart },
-  "@/hooks/use-marketplace-settings": { usePublicMarketplaceSettings: () => ({ settings }) },
+  "@/hooks/use-marketplace-settings": {
+    usePublicMarketplaceSettings: () => ({
+      settings: quote,
+      loading: checkingRates,
+      retry: assert.fail,
+    }),
+  },
   "@/hooks/use-1lv-language": { useOneLvLanguage: () => language },
   "@/services/checkout": { createOrder: assert.fail },
   "@/services/guest-payment": { saveGuestPaymentContext: assert.fail },
@@ -104,6 +112,54 @@ const payment = load("components/StripePaymentForm.tsx", {
 imports["@/components/StripePaymentForm"] = payment;
 const Cart = load("routes/cart.tsx").Route.component;
 const Checkout = load("routes/checkout.tsx").Route.component;
+const Shipping = load("routes/shipping.tsx", {
+  ...imports,
+  "@/components/ContentPage": { ContentPage: ({ children }) => children },
+}).Route.component;
+
+// Test the real server-side mapper without invoking any hosted RPCs.
+let rpcResult;
+const readSettings = load("lib/public-marketplace-settings.functions.ts", {
+  "@tanstack/react-start": { createServerFn: () => ({ handler: (handler) => handler }) },
+  "@/integrations/supabase/client.server": {
+    supabaseAdmin: {
+      rpc: async (name) => {
+        assert.equal(name, "get_public_marketplace_settings");
+        return rpcResult;
+      },
+    },
+  },
+}).getPublicMarketplaceSettings;
+for (rpcResult of [
+  { data: [] },
+  { data: null },
+  { data: [settings, settings] },
+  { data: [settings], error: { message: "internal" } },
+]) {
+  await assert.rejects(readSettings(), /settings unavailable/);
+}
+for (const value of [null, "", " ", "unknown", false, -1, NaN, "1.234", Infinity]) {
+  for (const field of ["free_shipping_threshold", "standard_shipping_fee"]) {
+    rpcResult = { data: [{ ...settings, [field]: value }] };
+    await assert.rejects(readSettings(), /settings unavailable/);
+  }
+}
+rpcResult = { data: [{ ...settings, allow_guest_checkout: undefined }] };
+await assert.rejects(readSettings(), /settings unavailable/);
+rpcResult = {
+  data: [
+    {
+      ...settings,
+      free_shipping_threshold: "0.00",
+      standard_shipping_fee: 0,
+      allow_guest_checkout: false,
+    },
+  ],
+};
+const zero = await readSettings();
+assert.equal(zero.free_shipping_threshold, 0);
+assert.equal(zero.standard_shipping_fee, 0);
+assert.equal(zero.allow_guest_checkout, false);
 const render = (component, props) => renderToStaticMarkup(createElement(component, props));
 
 for (const [code, title, proceed, country, region, pay, locale] of [
@@ -136,6 +192,19 @@ for (const [code, title, proceed, country, region, pay, locale] of [
   assert.ok(basket.includes(title) && basket.includes(t.proceed));
   assert.ok(basket.includes(t.quantityFor(item.title)) && basket.includes(t.remove(item.title)));
   assert.ok(basket.includes(t.amount(29))); // free shipping threshold less subtotal
+  const shipping = render(Shipping);
+  assert.ok(shipping.includes(t.amount(49)) && shipping.includes(t.amount(7.99)));
+  quote = null;
+  for (checkingRates of [true, false]) {
+    const view = render(Checkout);
+    assert.doesNotMatch(view, /type="submit"/);
+    assert.ok(view.includes(checkingRates ? t.checkingRates : t.retryRates));
+    assert.ok(!view.includes(t.guest));
+    const info = render(Shipping);
+    assert.ok(info.includes(checkingRates ? t.checkingRates : t.retryRates));
+    assert.ok(!info.includes(t.amount(49)) && !info.includes(t.amount(7.99)));
+  }
+  quote = settings;
   const guest = render(Checkout);
   assert.ok(guest.includes(t.guest) && guest.includes(proceed));
   assert.ok(guest.includes(t.amount(32.18)));
