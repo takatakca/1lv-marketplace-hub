@@ -1,5 +1,9 @@
 # 1LV.CA — DEPLOYMENT PLAYBOOK
 
+## 2026-12-12 — LIVE certification recheck
+
+Use the [LIVE certification checklist](LIVE_CERTIFICATION_1LV.md) for the ordered gates, exact readiness contract and rollback evidence. Confirm the Coolify auto-deploy path before authorizing any merge.
+
 ## 2026-12-12 UTC — PR #13
 
 The public settings RPC must return exactly one valid threshold, shipping fee and guest policy. Check free, paid and unavailable shipping states and confirm the order amount matches the server calculation before release.

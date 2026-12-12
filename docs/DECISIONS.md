@@ -1,5 +1,9 @@
 # 1LV.CA — ARCHITECTURE DECISIONS
 
+## 2026-12-12 — LIVE certification recheck
+
+Do not equate a Coolify PostgreSQL endpoint with the current dedicated Supabase Auth, API and storage contract. The current host guards remain in effect while Matt confirms the target. See the [LIVE certification checklist](LIVE_CERTIFICATION_1LV.md).
+
 ## 2026-12-12 UTC — PR #13
 
 A zero shipping fee or threshold is valid. Missing, malformed and failed settings responses do not authorize a guest checkout or provide a quote. The shopper can retry in the same form. An unavailable promotion list has its own error state.

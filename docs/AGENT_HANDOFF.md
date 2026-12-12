@@ -1,5 +1,9 @@
 # 1LV.CA — AGENT HANDOFF
 
+## 2026-12-12 — LIVE certification recheck
+
+Resume with the [LIVE certification checklist](LIVE_CERTIFICATION_1LV.md). PR #13 is still a draft. The public probe confirms that JSON readiness is missing. No runtime source fix was required for this CI recheck.
+
 ## 2026-12-12 UTC — PR #13
 
 Shipping and promotions now use the current settings response. The checkout form retains its inputs and allows retry when prices or guest permissions are missing. Never substitute the old default quote. The [isolated database job](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/48933681030/job/150501800869) passed on bd5aba9.

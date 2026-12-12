@@ -1,5 +1,9 @@
 # 1LV.CA — TASK QUEUE
 
+## 2026-12-12 — LIVE certification recheck
+
+Complete only the remaining authorized actions in the [LIVE certification checklist](LIVE_CERTIFICATION_1LV.md). Source access and the approved target are the next operator dependencies.
+
 ## 2026-12-12 UTC — PR #13
 
 Local accessibility checks on the six rendered cart and checkout views found no automated violations in the rules tested. Color contrast, layout, touch, assistive navigation and the live delivery flow still require verification. Keep the release gates below.

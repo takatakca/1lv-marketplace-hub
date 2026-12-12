@@ -1,5 +1,9 @@
 # 1LV.CA — PROJECT STATUS
 
+## 2026-12-12 — LIVE certification recheck
+
+The latest recheck and production gates are in the [LIVE certification checklist](LIVE_CERTIFICATION_1LV.md). PR #13 remains conflict-free. The public health URL still returns HTML, so production is not certified.
+
 ## 2026-12-12 UTC — PR #13
 
 The [full CI](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/48933681030) and [build validation](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/48933681031) passed at bd5aba9, including 537 SQL assertions and two authorized local JWTs. The follow-up removes unverified delivery rates and distinguishes failed promotion lookups from empty results. The latest PR comment tracks the final commit.

@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-12 | Codex | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13 draft, LIVE blocked | Rechecked green CI, conflict-free candidate, and HTTP 200 HTML on the public health route | Follow the LIVE certification checklist. Matt controls source, target, approvals and production actions
+
 - 2026-12-12 | Codex | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13 draft | Withhold unverified delivery quotes, guest permission and promotion claims. bd5aba9 passed 537 SQL assertions and two local JWTs | Read PR #13 for final-head evidence. Production remains gated on Matt
 
 - 2026-12-11 | Codex | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13 draft | Repair service-role checkout, paid cart attribution, saved addresses, SMTP and trilingual shopping. Local signed-event and simulated SMTP tests passed | Verify latest Actions receipt. Matt controls target access, secrets, payment acceptance, merge and deployment
