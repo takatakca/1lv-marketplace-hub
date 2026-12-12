@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-12 | Taktak | recovery/marketplace-consolidation-20261205 → PR #13 | ready for review, LIVE blocked | Verified CI and public HTML response. Coolify sign-in prevents confirming the exact auto-deploy target | Confirm the existing application and services before writing main. Follow the LIVE checklist
+
 - 2026-12-12 | Codex | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13 draft, LIVE blocked | Rechecked green CI, conflict-free candidate, and HTTP 200 HTML on the public health route | Follow the LIVE certification checklist. Matt controls source, target, approvals and production actions
 
 - 2026-12-12 | Codex | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13 draft | Withhold unverified delivery quotes, guest permission and promotion claims. bd5aba9 passed 537 SQL assertions and two local JWTs | Read PR #13 for final-head evidence. Production remains gated on Matt

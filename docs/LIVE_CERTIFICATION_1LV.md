@@ -1,5 +1,19 @@
 # 1LV / DEMRICK — Certification LIVE
 
+## Passe superviseur du 12 décembre 2026 — 14 h 30 (Montréal)
+
+La [PR nº 13](https://github.com/takatakca/1lv-marketplace-hub/pull/13) est prête pour revue et sans conflit. Les deux workflows et les trois tâches étaient verts à la révision `4e4e47e`. Cette passe actualise le suivi. Le code applicatif est inchangé. La branche `main` reste à `1527406`.
+
+Le [registre d’hébergement TAKATAK](https://docs.google.com/document/d/1ju2EsoYkhcwu8Xo4nYpvnzvHFqPegGnLjW10spypXaQ/edit) indique `1lv.ca` sur Coolify VPS2 avec déploiement automatique. Il ne donne ni l’identifiant de l’application, ni la cible du proxy, ni le service de données. Le candidat exige toujours l’API du projet dédié `odoybkshqszucvoxzjyz`. Cette référence du code ne prouve pas que le service est relié à l’application Coolify. La console Coolify redirige vers l’authentification dans le contexte disponible. L’ancienne copie MochaHost `bolonca / 1lv_node` reste une cible de retour arrière.
+
+La fusion est autorisée. Elle est suspendue dans les faits, car une écriture sur `main` peut publier automatiquement vers la cible qui n’a pas pu être confirmée. La suite opérationnelle ne demande pas une nouvelle approbation. Il faut vérifier, dans un accès déjà autorisé et sans saisie de secret, l’application, l’environnement de production, le domaine, le port, la source Git sur `main` et son lien avec Auth, API, stockage et base. L’accès au projet source et le secret de drainage restent réservés au propriétaire.
+
+La nouvelle [sonde publique](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47671544041/job/150767423343) reçoit HTTP 200 sur la racine et la route de santé à 14 h 29 min 16 s. La santé renvoie du HTML. Le SHA servi et la disponibilité de la base restent inconnus. Le [dernier drainage visible](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/49005576408) échoue avant l’appel faute de secret configuré. Aucun lancement manuel du drainage.
+
+Aucune fusion, publication, migration, saisie de secret ou de code, modification DNS, transaction, courriel ou reset pendant cette passe.
+
+## Contrôle de 11 h 40 (historique)
+
 **État au 12 décembre 2026, 11 h 40 (Montréal)** — PR nº 13 ouverte en brouillon, sans conflit avec `main`. La révision applicative `3ae9949f150b476e5c18cccfab557631888d5edf` et la référence temporaire de CI `2f90434cda87bcc67ada26300373fff820d06137` ont le même arbre Git. `main` demeure à `152740656149f7fd467bdc400aa78f438e9b6d87`.
 
 - [Validation](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/48934187884) et [CI complète](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/48934187857) réussies. Les trois tâches confirment compilation, lint, TypeScript, serveur compilé, audit des dépendances sans vulnérabilité signalée, 537 assertions pgTAP, deux comptes JWT locaux et 27 scénarios signés ou SMTP simulés. Les 20 routes déjà vérifiées étaient locales.
