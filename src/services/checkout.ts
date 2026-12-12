@@ -3,6 +3,7 @@ import type { CartItem } from "@/hooks/use-cart";
 import {
   calculateCanadianOrderTotals,
   normalizeProvinceCode,
+  type ShippingPricing,
 } from "@/lib/canada-commerce";
 import { createMarketplaceOrder } from "@/lib/checkout.functions";
 
@@ -24,6 +25,7 @@ export type CheckoutInput = {
   billing_address?: Address;
   checkout_key?: string;
   promotion_code?: string | null;
+  shipping_settings?: ShippingPricing;
 };
 
 export type CheckoutResult = {
@@ -56,7 +58,11 @@ export async function createOrder(input: CheckoutInput): Promise<CheckoutResult>
   // Seed/demo products never enter the production financial tables.
   if (uuidItems.length === 0) {
     const subtotal = input.items.reduce((sum, item) => sum + item.price * item.qty, 0);
-    const pricing = calculateCanadianOrderTotals({ subtotal, province });
+    const pricing = calculateCanadianOrderTotals({
+      subtotal,
+      province,
+      shipping: input.shipping_settings,
+    });
     const synthetic = "1LV-" + Math.floor(100000 + Math.random() * 900000);
 
     return {
@@ -78,7 +84,9 @@ export async function createOrder(input: CheckoutInput): Promise<CheckoutResult>
   }
 
   if (uuidItems.length !== input.items.length) {
-    throw new Error("Your cart contains a mix of demo and live products. Remove the demo items before checkout.");
+    throw new Error(
+      "Your cart contains a mix of demo and live products. Remove the demo items before checkout.",
+    );
   }
 
   const checkoutKey = input.checkout_key ?? crypto.randomUUID();
@@ -87,7 +95,10 @@ export async function createOrder(input: CheckoutInput): Promise<CheckoutResult>
       idempotencyKey: checkoutKey,
       items: input.items.map((item) => ({
         productId: item.productId,
+        variantId: item.variantId ?? null,
         quantity: item.qty,
+        cartRevision: item.cartRevision,
+        guestRevision: item.guestRevision,
       })),
       email: input.email,
       phone: input.phone,
@@ -114,7 +125,11 @@ export async function createOrder(input: CheckoutInput): Promise<CheckoutResult>
   };
 }
 
-export async function getOrderByNumber(orderNumber: string, checkoutKey?: string | null) {
+export async function getOrderByNumber(
+  orderNumber: string,
+  checkoutKey?: string | null,
+  expectedCustomerId?: string,
+) {
   type OrderShape = {
     id?: string;
     order_number: string;
@@ -137,17 +152,21 @@ export async function getOrderByNumber(orderNumber: string, checkoutKey?: string
     data: { session },
   } = await supabase.auth.getSession();
 
+  // Account detail must never fall through to a guest capability on a shared device.
+  if (expectedCustomerId !== undefined && session?.user.id !== expectedCustomerId) return null;
   if (session) {
-    const { data } = await supabase
+    let query = supabase
       .from("orders")
       .select("id, order_number, total, status, payment_status, created_at, order_items(*)")
-      .eq("order_number", orderNumber)
-      .maybeSingle();
-
-    if (data) return data as unknown as OrderShape | null;
+      .eq("order_number", orderNumber);
+    if (expectedCustomerId !== undefined) {
+      query = query.eq("customer_id", expectedCustomerId);
+    }
+    const { data } = await query.maybeSingle();
+    if (data) return data as unknown as OrderShape;
   }
 
-  if (!checkoutKey) return null;
+  if (expectedCustomerId !== undefined || !checkoutKey) return null;
 
   const { data, error } = await supabase.rpc(
     "lookup_guest_order" as never,

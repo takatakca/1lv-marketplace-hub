@@ -1,47 +1,61 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export type PublicPromotion = {
-  id: string;
-  code: string;
-  name: string;
-  description: string | null;
-  discount_type: "percent" | "fixed" | "free_shipping";
-  discount_value: number;
-  max_discount: number | null;
-  min_order: number;
-  starts_at: string | null;
-  ends_at: string | null;
-  first_order_only: boolean;
-  stackable: boolean;
-  priority: number;
-};
+import { z } from "zod";
+import {
+  formatLocalizedCAD,
+  languageText,
+  localeFor,
+  type OneLvLanguage,
+} from "@/lib/marketplace-language";
+
+const promotionSchema = z.object({
+  id: z.uuid(),
+  code: z.string().min(1),
+  name: z.string(),
+  description: z.string().nullable(),
+  discount_type: z.enum(["percent", "fixed", "free_shipping"]),
+  discount_value: z.number().nonnegative(),
+  max_discount: z.number().positive().nullable(),
+  min_order: z.number().nonnegative(),
+  starts_at: z.iso.datetime({ offset: true }).nullable(),
+  ends_at: z.iso.datetime({ offset: true }).nullable(),
+  first_order_only: z.boolean(),
+  stackable: z.boolean(),
+  priority: z.number().int(),
+});
+export type PublicPromotion = z.infer<typeof promotionSchema>;
 
 export async function listPublicPromotions(): Promise<PublicPromotion[]> {
   const { data, error } = await supabase
-    .from("public_promotions" as never)
+    .from("public_promotions")
     .select("*")
     .order("priority", { ascending: false })
     .order("ends_at", { ascending: true, nullsFirst: false });
 
-  if (error) {
-    console.error("Could not load public promotions", error);
-    return [];
-  }
-
-  return (data ?? []) as unknown as PublicPromotion[];
+  if (error) throw new Error("Could not load public promotions.");
+  return z.array(promotionSchema).parse(data);
 }
 
-export function describePromotion(promotion: PublicPromotion) {
-  if (promotion.discount_type === "free_shipping") return "Free shipping";
+export function describePromotion(promotion: PublicPromotion, language: OneLvLanguage = "EN") {
+  const t = languageText(language);
+  if (promotion.discount_type === "free_shipping")
+    return t("Free shipping", "Livraison gratuite", "Envío gratis");
   if (promotion.discount_type === "percent") {
+    const percent = new Intl.NumberFormat(localeFor(language), {
+      style: "percent",
+      maximumFractionDigits: 2,
+    }).format(promotion.discount_value / 100);
     const cap = promotion.max_discount
-      ? ` · up to $${Number(promotion.max_discount).toFixed(2)}`
-      : "";
-    return `${Number(promotion.discount_value)}% off${cap}`;
+      ? formatLocalizedCAD(promotion.max_discount, language)
+      : null;
+    return (
+      t(`${percent} off`, `${percent} de rabais`, `${percent} de descuento`) +
+      (cap ? t(` · up to ${cap}`, ` · jusqu’à ${cap}`, ` · hasta ${cap}`) : "")
+    );
   }
-  return `$${Number(promotion.discount_value).toFixed(2)} off`;
+  const amount = formatLocalizedCAD(promotion.discount_value, language);
+  return t(`${amount} off`, `${amount} de rabais`, `${amount} de descuento`);
 }
-
 
 import {
   createPromotion as createPromotionFn,
