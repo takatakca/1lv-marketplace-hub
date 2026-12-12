@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { AuthShell } from "@/components/AuthShell";
+import { AuthShell, authErrorText } from "@/components/AuthShell";
+import { useOneLvLanguage } from "@/hooks/use-1lv-language";
+import { languageText } from "@/lib/marketplace-language";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
@@ -15,6 +17,7 @@ export const Route = createFileRoute("/login")({
 });
 
 function Login() {
+  const t = languageText(useOneLvLanguage());
   const nav = useNavigate();
   const { user } = useAuth();
 
@@ -24,21 +27,27 @@ function Login() {
 
   return (
     <AuthShell
-      title="Sign in to 1LV.CA"
-      subtitle="Secure sign-in is verified by GROUPE TAKATAK."
+      title={t("Sign in to 1LV.CA", "Connexion à 1LV.CA", "Inicia sesión en 1LV.CA")}
+      subtitle={t(
+        "Secure sign-in is verified by GROUPE TAKATAK.",
+        "GROUPE TAKATAK vérifie votre identité à la connexion.",
+        "GROUPE TAKATAK verifica tu identidad al iniciar sesión.",
+      )}
       footer={
         <>
-          New here?{" "}
+          {t("New here?", "Première visite ?", "¿Primera visita?")}{" "}
           <Link to="/signup" className="font-semibold text-electric hover:underline">
-            Create an account
+            {t("Create an account", "Créer un compte", "Crear una cuenta")}
           </Link>
         </>
       }
     >
       <div className="mb-4 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-        1LV does not maintain a separate password or social-login identity.
-        Your verified phone is authenticated by GROUPE TAKATAK, then 1LV opens
-        only its own local marketplace session.
+        {t(
+          "GROUPE TAKATAK verifies your mobile number. 1LV then opens a session for this marketplace only. You don’t need a separate 1LV password or social login.",
+          "GROUPE TAKATAK vérifie votre numéro de cellulaire. 1LV ouvre ensuite une session réservée à ce marché. Aucun mot de passe 1LV ni compte de réseau social n’est nécessaire.",
+          "GROUPE TAKATAK verifica tu número de celular. 1LV abre una sesión exclusiva para este mercado. No necesitas una contraseña de 1LV ni una cuenta de redes sociales.",
+        )}
       </div>
       <PhoneLogin />
     </AuthShell>
@@ -46,6 +55,7 @@ function Login() {
 }
 
 function PhoneLogin() {
+  const t = languageText(useOneLvLanguage());
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [stage, setStage] = useState<"phone" | "code">("phone");
@@ -79,14 +89,24 @@ function PhoneLogin() {
     if (!result.ok) {
       toast.error(
         result.setupRequired
-          ? "Secure phone verification is temporarily unavailable."
-          : result.error,
+          ? t(
+              "Secure phone verification is temporarily unavailable.",
+              "La vérification par téléphone est temporairement indisponible.",
+              "La verificación por teléfono no está disponible temporalmente.",
+            )
+          : authErrorText(result.error, t),
       );
       return;
     }
 
     setStage("code");
-    toast.success("Verification code sent.");
+    toast.success(
+      t(
+        "Verification code sent.",
+        "Code de vérification envoyé.",
+        "Código de verificación enviado.",
+      ),
+    );
     startCooldown();
   };
 
@@ -103,8 +123,12 @@ function PhoneLogin() {
       setLoading(false);
       toast.error(
         result.setupRequired
-          ? "Secure phone verification is temporarily unavailable."
-          : result.error,
+          ? t(
+              "Secure phone verification is temporarily unavailable.",
+              "La vérification par téléphone est temporairement indisponible.",
+              "La verificación por teléfono no está disponible temporalmente.",
+            )
+          : authErrorText(result.error, t),
       );
       return;
     }
@@ -117,12 +141,18 @@ function PhoneLogin() {
 
     if (error) {
       toast.error(
-        "Your identity was verified, but the local 1LV session could not start.",
+        t(
+          "Your identity was verified, but the local 1LV session could not start.",
+          "Votre identité a été vérifiée, mais la session 1LV n’a pas pu démarrer.",
+          "Se verificó tu identidad, pero no se pudo iniciar la sesión de 1LV.",
+        ),
       );
       return;
     }
 
-    toast.success("Signed in securely");
+    toast.success(
+      t("Signed in securely", "Connexion sécurisée réussie", "Sesión iniciada de forma segura"),
+    );
     nav({ to: "/account" });
   };
 
@@ -130,27 +160,42 @@ function PhoneLogin() {
     <div className="space-y-3">
       <label className="block">
         <span className="mb-1 block text-xs font-semibold text-navy">
-          Mobile number (Canada)
+          {t(
+            "Mobile number (Canada)",
+            "Numéro de cellulaire (Canada)",
+            "Número de celular (Canadá)",
+          )}
         </span>
         <input
           type="tel"
           inputMode="tel"
           placeholder="(555) 123-4567"
           autoComplete="tel"
+          aria-invalid={Boolean(phone && !formatted)}
+          aria-describedby={phone && !formatted ? "phone-error" : undefined}
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
           disabled={stage === "code"}
           className="w-full rounded-md border border-border px-3 py-2 text-sm outline-none focus:border-electric disabled:bg-muted"
         />
         {phone && !formatted && (
-          <p className="mt-1 text-[11px] text-destructive">
-            Enter a valid Canadian number (10 digits, or starting with +1).
-          </p>
+          <span id="phone-error" role="status" className="mt-1 block text-xs text-destructive">
+            {t(
+              "Enter a valid Canadian number (10 digits, or starting with +1).",
+              "Entrez un numéro canadien valide de 10 chiffres, avec ou sans l’indicatif +1.",
+              "Ingresa un número canadiense válido de 10 dígitos, con o sin el prefijo +1.",
+            )}
+          </span>
         )}
         {formatted && (
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            GROUPE TAKATAK will verify {formatted}.
-          </p>
+          <span className="mt-1 block text-xs text-muted-foreground">
+            {t(
+              "GROUPE TAKATAK will verify",
+              "GROUPE TAKATAK vérifiera le numéro",
+              "GROUPE TAKATAK verificará el número",
+            )}{" "}
+            {formatted}.
+          </span>
         )}
       </label>
 
@@ -161,13 +206,15 @@ function PhoneLogin() {
           disabled={!formatted || loading}
           className="w-full rounded-md bg-electric px-4 py-2.5 text-sm font-bold text-electric-foreground hover:opacity-90 disabled:opacity-60"
         >
-          {loading ? "Sending…" : "Send secure code"}
+          {loading
+            ? t("Sending…", "Envoi en cours…", "Enviando…")
+            : t("Send secure code", "Envoyer le code sécurisé", "Enviar código seguro")}
         </button>
       ) : (
         <form onSubmit={verify} className="space-y-3">
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-navy">
-              6-digit code
+              {t("6-digit code", "Code à 6 chiffres", "Código de 6 dígitos")}
             </span>
             <input
               required
@@ -176,9 +223,7 @@ function PhoneLogin() {
               maxLength={6}
               autoComplete="one-time-code"
               value={code}
-              onChange={(event) =>
-                setCode(event.target.value.replace(/\D/g, ""))
-              }
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
               className="w-full rounded-md border border-border px-3 py-2 text-center text-lg font-bold tracking-[0.4em] outline-none focus:border-electric"
             />
           </label>
@@ -186,9 +231,11 @@ function PhoneLogin() {
             disabled={loading || code.length !== 6}
             className="w-full rounded-md bg-electric px-4 py-2.5 text-sm font-bold text-electric-foreground hover:opacity-90 disabled:opacity-60"
           >
-            {loading ? "Verifying…" : "Verify & sign in"}
+            {loading
+              ? t("Verifying…", "Vérification en cours…", "Verificando…")
+              : t("Verify and sign in", "Vérifier et se connecter", "Verificar e iniciar sesión")}
           </button>
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
             <button
               type="button"
               onClick={() => {
@@ -197,7 +244,7 @@ function PhoneLogin() {
               }}
               className="text-muted-foreground hover:text-navy"
             >
-              ← Change number
+              ← {t("Change number", "Changer de numéro", "Cambiar número")}
             </button>
             <button
               type="button"
@@ -205,7 +252,13 @@ function PhoneLogin() {
               onClick={sendCode}
               className="font-semibold text-electric hover:underline disabled:text-muted-foreground disabled:no-underline"
             >
-              {cooldown > 0 ? "Resend in " + cooldown + "s" : "Resend code"}
+              {cooldown > 0
+                ? t(
+                    `Resend in ${cooldown}s`,
+                    `Renvoyer dans ${cooldown} s`,
+                    `Reenviar en ${cooldown} s`,
+                  )
+                : t("Resend code", "Renvoyer le code", "Reenviar el código")}
             </button>
           </div>
         </form>

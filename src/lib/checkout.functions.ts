@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getOptionalSupabaseUser } from "@/integrations/supabase/optional-auth.server";
-import { assertGuestPaymentTokenConfigured, createGuestPaymentToken } from "@/lib/guest-payment-token.server";
+import {
+  assertGuestPaymentTokenConfigured,
+  createGuestPaymentToken,
+} from "@/lib/guest-payment-token.server";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -8,6 +11,8 @@ export type ServerCheckoutItem = {
   productId: string;
   variantId?: string | null;
   quantity: number;
+  cartRevision?: string | null;
+  guestRevision?: string | null;
 };
 
 export type ServerCheckoutAddress = {
@@ -66,11 +71,7 @@ const CANADIAN_PROVINCE_CODES = new Set([
 const CANADIAN_POSTAL_CODE_RE =
   /^[ABCEGHJ-NPRSTVXY][0-9][ABCEGHJ-NPRSTV-Z][0-9][ABCEGHJ-NPRSTV-Z][0-9]$/;
 
-function requiredCheckoutText(
-  value: unknown,
-  label: string,
-  maxLength: number,
-) {
+function requiredCheckoutText(value: unknown, label: string, maxLength: number) {
   if (typeof value !== "string") {
     throw new Error(`${label} is required.`);
   }
@@ -90,37 +91,17 @@ function normalizeCheckoutAddress(
   }
 
   const address = value as Partial<Record<keyof ServerCheckoutAddress, unknown>>;
-  const firstName = requiredCheckoutText(
-    address.first_name,
-    `${label} first name`,
-    100,
-  );
-  const lastName = requiredCheckoutText(
-    address.last_name,
-    `${label} last name`,
-    100,
-  );
-  const street = requiredCheckoutText(
-    address.address,
-    `${label} street address`,
-    200,
-  );
+  const firstName = requiredCheckoutText(address.first_name, `${label} first name`, 100);
+  const lastName = requiredCheckoutText(address.last_name, `${label} last name`, 100);
+  const street = requiredCheckoutText(address.address, `${label} street address`, 200);
   const city = requiredCheckoutText(address.city, `${label} city`, 100);
-  const province = requiredCheckoutText(
-    address.province,
-    `${label} province`,
-    2,
-  ).toUpperCase();
+  const province = requiredCheckoutText(address.province, `${label} province`, 2).toUpperCase();
 
   if (!CANADIAN_PROVINCE_CODES.has(province)) {
     throw new Error(`${label} province is invalid.`);
   }
 
-  const postalCompact = requiredCheckoutText(
-    address.postal_code,
-    `${label} postal code`,
-    12,
-  )
+  const postalCompact = requiredCheckoutText(address.postal_code, `${label} postal code`, 12)
     .toUpperCase()
     .replace(/[ -]/g, "");
 
@@ -154,18 +135,11 @@ function validateCheckoutInput(data: ServerCheckoutInput): ServerCheckoutInput {
     throw new Error("Invalid checkout request.");
   }
 
-  if (
-    typeof data.idempotencyKey !== "string" ||
-    !UUID_RE.test(data.idempotencyKey)
-  ) {
+  if (typeof data.idempotencyKey !== "string" || !UUID_RE.test(data.idempotencyKey)) {
     throw new Error("Invalid checkout session.");
   }
 
-  if (
-    !Array.isArray(data.items) ||
-    data.items.length === 0 ||
-    data.items.length > 100
-  ) {
+  if (!Array.isArray(data.items) || data.items.length === 0 || data.items.length > 100) {
     throw new Error("Your cart is empty or too large.");
   }
 
@@ -173,10 +147,7 @@ function validateCheckoutInput(data: ServerCheckoutInput): ServerCheckoutInput {
     if (!item || typeof item !== "object" || Array.isArray(item)) {
       throw new Error("Invalid product in cart.");
     }
-    if (
-      typeof item.productId !== "string" ||
-      !UUID_RE.test(item.productId)
-    ) {
+    if (typeof item.productId !== "string" || !UUID_RE.test(item.productId)) {
       throw new Error("Invalid product in cart.");
     }
     if (
@@ -197,6 +168,14 @@ function validateCheckoutInput(data: ServerCheckoutInput): ServerCheckoutInput {
       productId: item.productId,
       variantId: item.variantId ?? null,
       quantity: item.quantity,
+      cartRevision:
+        typeof item.cartRevision === "string" && UUID_RE.test(item.cartRevision)
+          ? item.cartRevision.toLowerCase()
+          : null,
+      guestRevision:
+        typeof item.guestRevision === "string" && UUID_RE.test(item.guestRevision)
+          ? item.guestRevision.toLowerCase()
+          : null,
     };
   });
 
@@ -217,10 +196,7 @@ function validateCheckoutInput(data: ServerCheckoutInput): ServerCheckoutInput {
     throw new Error("Customer phone is invalid.");
   }
 
-  const shippingAddress = normalizeCheckoutAddress(
-    data.shippingAddress,
-    "Shipping",
-  );
+  const shippingAddress = normalizeCheckoutAddress(data.shippingAddress, "Shipping");
   const billingAddress =
     data.billingAddress == null
       ? undefined
@@ -228,10 +204,7 @@ function validateCheckoutInput(data: ServerCheckoutInput): ServerCheckoutInput {
 
   let promotionCode: string | null | undefined = data.promotionCode;
   if (promotionCode != null) {
-    if (
-      typeof promotionCode !== "string" ||
-      !/^[A-Za-z0-9_-]{3,32}$/.test(promotionCode.trim())
-    ) {
+    if (typeof promotionCode !== "string" || !/^[A-Za-z0-9_-]{3,32}$/.test(promotionCode.trim())) {
       throw new Error("Invalid promotion code.");
     }
     promotionCode = promotionCode.trim().toUpperCase();
@@ -267,8 +240,9 @@ export const createMarketplaceOrder = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    const bindCart = data.items.some((item) => (userId ? item.cartRevision : item.guestRevision));
     const { data: result, error } = await supabaseAdmin.rpc(
-      "create_marketplace_order_locked",
+      bindCart ? "create_marketplace_order_from_cart" : "create_marketplace_order_locked",
       {
         _customer_id: userId,
         _customer_email: customerEmail,
@@ -279,6 +253,8 @@ export const createMarketplaceOrder = createServerFn({ method: "POST" })
           product_id: item.productId,
           variant_id: item.variantId ?? null,
           quantity: item.quantity,
+          ...(userId && item.cartRevision ? { cart_revision: item.cartRevision } : {}),
+          ...(!userId && item.guestRevision ? { guest_revision: item.guestRevision } : {}),
         })),
         _idempotency_key: data.idempotencyKey,
         _promotion_code: data.promotionCode?.trim().toUpperCase() || null,
@@ -287,30 +263,24 @@ export const createMarketplaceOrder = createServerFn({ method: "POST" })
 
     if (error) {
       const message = error.message || "Could not create order.";
-      const safeMessage =
-        /inventory|available|quantity|address|email|province|checkout/i.test(message)
-          ? message
-          : "Checkout could not be completed.";
+      const safeMessage = /inventory|available|quantity|address|email|province|checkout/i.test(
+        message,
+      )
+        ? message
+        : "Checkout could not be completed.";
       throw new Error(safeMessage);
     }
 
-    const order = result as unknown as Omit<
-      ServerCheckoutResult,
-      "guest_payment_token"
-    > | null;
+    const order = result as unknown as Omit<ServerCheckoutResult, "guest_payment_token"> | null;
 
     if (!order?.order_id || !UUID_RE.test(order.order_id) || !order.order_number) {
       throw new Error("Checkout did not return a valid order.");
     }
 
-    const guestPaymentToken = userId
-      ? null
-      : await createGuestPaymentToken(order.order_id);
+    const guestPaymentToken = userId ? null : await createGuestPaymentToken(order.order_id);
 
     try {
-      const { queueOrderEvent } = await import(
-        "@/lib/takatak/outbox.server"
-      );
+      const { queueOrderEvent } = await import("@/lib/takatak/outbox.server");
       // order.created is the single synchronization entrypoint: it queues the
       // signed-in or guest customer projection plus relationship references.
       await queueOrderEvent(order.order_id, "order.created");

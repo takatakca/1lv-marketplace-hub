@@ -225,6 +225,13 @@ jobs:
           TAKATAK_1LV_API_KEY: ${{ github.sha }}
           TAKATAK_DRAIN_CRON_SECRET: "ci-takatak-drain-secret-000000000000000000"
           INVENTORY_MAINTENANCE_CRON_SECRET: "ci-inventory-maintenance-secret-000000000000000"
+          # Non-routable configuration for the local readiness check. No delivery.
+          ORDER_RECEIPTS_SMTP_ENABLED: "true"
+          SMTP_HOST: "smtp.example.invalid"
+          SMTP_PORT: "587"
+          SMTP_USER: "ci"
+          SMTP_PASS: "ci-placeholder"
+          SMTP_FROM: "ci@example.invalid"
           HEALTH_SKIP_DATABASE_CHECK: "1"
           RELEASE_REVISION: ${{ github.sha }}
         run: |
@@ -384,7 +391,7 @@ jobs:
         shell: bash
         env:
           EXPECTED_PROJECT_REF: odoybkshqszucvoxzjyz
-          EXPECTED_SCHEMA_VERSION: "20261206154500"
+          EXPECTED_SCHEMA_VERSION: "20261212041500"
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |

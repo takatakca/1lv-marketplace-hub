@@ -187,7 +187,7 @@ export const createPaymentIntent = createServerFn({ method: "POST" })
     const { data: order, error } = await supabaseAdmin
       .from("orders")
       .select(
-        "id, order_number, total, currency, customer_email, customer_id, status, payment_status, stripe_payment_intent_id, inventory_reserved_until, inventory_released_at, inventory_committed_at",
+        "id, order_number, total, currency, customer_id, status, payment_status, stripe_payment_intent_id, inventory_reserved_until, inventory_released_at, inventory_committed_at",
       )
       .eq("id", data.orderId)
       .maybeSingle();
@@ -315,8 +315,7 @@ export const createPaymentIntent = createServerFn({ method: "POST" })
             "automatic_payment_methods[enabled]": "true",
             "metadata[order_id]": order.id,
             "metadata[order_number]": order.order_number,
-            "metadata[customer_email]": order.customer_email ?? "",
-            receipt_email: order.customer_email ?? "",
+            "metadata[receipt_channel]": "1lv_smtp_v1",
           },
           `1lv_order_${order.id}_payment_after_${order.stripe_payment_intent_id}_v1`,
         );
@@ -399,8 +398,7 @@ export const createPaymentIntent = createServerFn({ method: "POST" })
         "automatic_payment_methods[enabled]": "true",
         "metadata[order_id]": order.id,
         "metadata[order_number]": order.order_number,
-        "metadata[customer_email]": order.customer_email ?? "",
-        receipt_email: order.customer_email ?? "",
+        "metadata[receipt_channel]": "1lv_smtp_v1",
       },
       `1lv_order_${order.id}_payment_v1`,
     );

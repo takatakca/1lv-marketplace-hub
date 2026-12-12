@@ -1,5 +1,11 @@
 # 1LV.CA — TASK QUEUE
 
+## 2026-12-12 UTC — PR #13
+
+Prepared on [draft PR #13](https://github.com/takatakca/1lv-marketplace-hub/pull/13) for isolated acceptance. P1 addresses and paid cart reconciliation now have database, client and regression coverage. Confirm real account isolation and guest return after an approved release. Test multilingual interactions on a phone, including assistive navigation and account switching. Browser tab access was excluded from this session.
+
+Matt controls access to the exact source, a verified backup and restore, target confirmation for private PostgreSQL on Coolify, protected secrets, authorization for live payment and mail acceptance, merge and deployment. Preserve the rollback host. Validate a signed payment through inventory, receipt and refund, then verify the drain, tenant isolation, exact public JSON revision, database readiness and rollback. Older stacked-branch priorities below are historical.
+
 ## 2026-12-10 — PR #13
 
 Check the full PR CI and the read-only public health result in the latest PR receipt. Resume production acceptance with the dedicated source database, verified backup/restore and migration history, authorized PostgreSQL target on Coolify, TAKATAK JWT/RLS, signed Stripe events, SMTP receipts and rollback. Subsequent address storage and paid-line cleanup require verified account and payment attribution. Browser cart checks now cover concurrent merges, concurrent additions, changed identity and interrupted recovery. [PR receipts](https://github.com/takatakca/1lv-marketplace-hub/pull/13).

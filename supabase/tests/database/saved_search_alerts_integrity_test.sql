@@ -363,7 +363,7 @@ select is(
 
 select is(
   public.get_1lv_schema_version(),
-  '20261206154500',
+  '20261212041500',
   'production schema marker matches the saved-search migration'
 );
 

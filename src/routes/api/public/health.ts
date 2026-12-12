@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { receiptSmtpReady } from "@/lib/order-receipt.server";
 import { takatakConfigured } from "@/lib/takatak/client.server";
 
-const EXPECTED_SCHEMA_VERSION = "20261206154500";
+const EXPECTED_SCHEMA_VERSION = "20261212041500";
 const EXPECTED_SUPABASE_PROJECT_REF = "odoybkshqszucvoxzjyz";
 const EXPECTED_SUPABASE_HOST =
   `${EXPECTED_SUPABASE_PROJECT_REF}.supabase.co`;
@@ -151,7 +152,8 @@ export const Route = createFileRoute("/api/public/health")({
           masterIntegrationReady &&
           supabaseTargetReady &&
           releaseRevisionReady &&
-          strongRuntimeSecretsReady;
+          strongRuntimeSecretsReady &&
+          receiptSmtpReady();
 
         const database = configurationReady
           ? await checkDatabaseSchema()

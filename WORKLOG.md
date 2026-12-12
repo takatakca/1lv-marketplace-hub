@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-11 | Codex | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13 draft | Repair service-role checkout, paid cart attribution, saved addresses, SMTP and trilingual shopping. Local signed-event and simulated SMTP tests passed | Verify latest Actions receipt. Matt controls target access, secrets, payment acceptance, merge and deployment
+
 - 2026-12-11 | ChatGPT GPT-6 | recovery/marketplace-consolidation-20261205 → PR #13 | audit documented; PR head CI green; production blocked | Added `docs/ROTATION_SLOT_2_LIVE_AUDIT_20261211.md`; verified homepage title, PR checks and outbox workflow failure due missing `TAKATAK_DRAIN_CRON_SECRET`; Google Drive integration is disabled by admin | Owner to configure approved Actions secret, grant dedicated 1LV Supabase access, complete signed Stripe/Auth/RLS/rollback acceptance, and request admin enablement of Drive
 
 Newest first. Format: `YYYY-MM-DD | agent | branch → PR | status | what | next step`

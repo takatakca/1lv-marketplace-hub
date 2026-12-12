@@ -7,42 +7,18 @@ import {
   type Vendor,
 } from "@/lib/data";
 
-const RECENT_KEY = "1lvca:recent-searches:v1";
-const MAX_RECENT = 8;
-
-/* ---------------- Recent searches (localStorage for guests) ---------------- */
+import { clearHistory, readHistory, rememberHistory } from "@/lib/privacy-preferences";
 
 export function getRecentSearches(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(RECENT_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string").slice(0, MAX_RECENT) : [];
-  } catch {
-    return [];
-  }
+  return readHistory("searches");
 }
 
 export function pushRecentSearch(term: string): string[] {
-  const clean = (term ?? "").trim().slice(0, 120);
-  if (!clean || typeof window === "undefined") return getRecentSearches();
-  const next = [clean, ...getRecentSearches().filter((t) => t.toLowerCase() !== clean.toLowerCase())].slice(0, MAX_RECENT);
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-  } catch {
-    /* storage unavailable — search must still work */
-  }
-  return next;
+  return rememberHistory("searches", term);
 }
 
 export function clearRecentSearches(): string[] {
-  if (typeof window !== "undefined") {
-    try {
-      localStorage.removeItem(RECENT_KEY);
-    } catch {
-      /* noop */
-    }
-  }
+  clearHistory("searches");
   return [];
 }
 
@@ -139,14 +115,12 @@ export function getSuggestions(
   limit = 8,
   productSource: readonly Product[] = demoProducts,
   vendorSource: readonly Vendor[] = demoVendors,
-  categorySource: readonly CategorySuggestionSource[] = categories.map(
-    (category) => ({
-      slug: category.slug,
-      name: category.name,
-      aliases: category.subcategories,
-      emoji: category.emoji,
-    }),
-  ),
+  categorySource: readonly CategorySuggestionSource[] = categories.map((category) => ({
+    slug: category.slug,
+    name: category.name,
+    aliases: category.subcategories,
+    emoji: category.emoji,
+  })),
 ): Suggestion[] {
   const t = (term ?? "").trim().toLowerCase();
   if (!t) return [];
@@ -156,9 +130,7 @@ export function getSuggestions(
       (category) =>
         category.name.toLowerCase().includes(t) ||
         category.slug.toLowerCase().includes(t) ||
-        (category.aliases ?? []).some((alias) =>
-          alias.toLowerCase().includes(t),
-        ),
+        (category.aliases ?? []).some((alias) => alias.toLowerCase().includes(t)),
     )
     .slice(0, 3)
     .map((category) => ({
@@ -172,12 +144,25 @@ export function getSuggestions(
   const stores: Suggestion[] = vendorSource
     .filter((v) => v.name.toLowerCase().includes(t) || v.slug.includes(t))
     .slice(0, 3)
-    .map((v) => ({ kind: "store", id: `v-${v.slug}`, label: v.name, slug: v.slug, country: v.country }));
+    .map((v) => ({
+      kind: "store",
+      id: `v-${v.slug}`,
+      label: v.name,
+      slug: v.slug,
+      country: v.country,
+    }));
 
   const prods: Suggestion[] = productSource
     .filter((p) => p.title.toLowerCase().includes(t))
     .slice(0, limit)
-    .map((p) => ({ kind: "product", id: p.id, label: p.title, slug: p.slug, price: p.price, image: p.images[0] }));
+    .map((p) => ({
+      kind: "product",
+      id: p.id,
+      label: p.title,
+      slug: p.slug,
+      price: p.price,
+      image: p.images[0],
+    }));
 
   return [...cats, ...stores, ...prods].slice(0, limit + 4);
 }

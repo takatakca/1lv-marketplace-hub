@@ -102,7 +102,11 @@ export function calculateShipping(
 export function calculateEstimatedTax(taxableAmount: number, province: string | null | undefined): number {
   const safeAmount = Math.max(0, Number.isFinite(taxableAmount) ? taxableAmount : 0);
   const rate = getProvinceTaxProfile(province).combinedRate;
-  return +(safeAmount * rate).toFixed(2);
+  // Match PostgreSQL round(numeric, 2) at half-cent boundaries, including Québec's
+  // five-decimal combined rate. Both operands are integers before multiplication.
+  const cents = Math.round(safeAmount * 100);
+  const rateUnits = Math.round(rate * 100_000);
+  return Math.round((cents * rateUnits) / 100_000) / 100;
 }
 
 export function calculateCanadianOrderTotals(input: {
@@ -114,8 +118,10 @@ export function calculateCanadianOrderTotals(input: {
   const subtotal = Math.max(0, input.subtotal);
   const discountTotal = Math.min(Math.max(0, input.discountTotal ?? 0), subtotal);
   const discountedSubtotal = +(subtotal - discountTotal).toFixed(2);
-  const shippingTotal = calculateShipping(discountedSubtotal, input.shipping);
-  const taxTotal = calculateEstimatedTax(discountedSubtotal, input.province);
+  // The database checks the threshold before merchandise discounts, then taxes
+  // the discounted merchandise and the shipping charge the shopper actually pays.
+  const shippingTotal = calculateShipping(subtotal, input.shipping);
+  const taxTotal = calculateEstimatedTax(discountedSubtotal + shippingTotal, input.province);
   const total = +(discountedSubtotal + shippingTotal + taxTotal).toFixed(2);
   const taxProfile = getProvinceTaxProfile(input.province);
 

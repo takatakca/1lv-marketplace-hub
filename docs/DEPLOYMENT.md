@@ -1,5 +1,13 @@
 # 1LV.CA — DEPLOYMENT PLAYBOOK
 
+## 2026-12-12 UTC — PR #13
+
+Do not activate before Matt approves. The app still uses the dedicated 1LV Supabase API and Auth contract. A private PostgreSQL instance by itself does not provide that contract. Reconcile grants, identity, storage, RPCs and the migration ledger on the approved target after verifying restoration. The expected schema marker is `20261212041500`. New migrations end in `040500` (checkout and cart), `041000` (saved addresses) and `041500` (receipts). Stop on source drift. Do not grant the retired bulk inventory function.
+
+Keep `TAKATAK_DRAIN_CRON_SECRET` synchronized between the protected Actions secret and the server. Set server-only `ORDER_RECEIPTS_SMTP_ENABLED=true`, `SMTP_HOST`, `SMTP_PORT` (587 with required STARTTLS or 465 with TLS), `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM` (one bare mailbox) in the approved runtime. The readiness check validates configuration without connecting. CI uses non-routable fixtures. Ensure automatic provider receipts will not duplicate app receipts before acceptance.
+
+For an uncertain SMTP outcome or a stuck sending claim, reconcile the provider log and deterministic Message-ID with the order before any authorized manual intervention. Never replay a delivery blindly. Successful SMTP acceptance is not mailbox proof. Check the release SHA, signed webhook retries, database role and two-account behavior after approval. Keep the MochaHost rollback copy intact. See [draft PR #13](https://github.com/takatakca/1lv-marketplace-hub/pull/13) for results.
+
 ## 2026-12-10 — PR #13
 
 Coolify VPS2 and the protected 1LV database remain the release targets described below. The Supabase connector again denied access to the dedicated source project. Keep the rollback copy and verify the full JSON health contract against the current main SHA before certifying production. A December 6 probe received HTTP 200 with a non-JSON body. The latest read-only probe and exact-head CI results are recorded on PR #13. No production migration or payment was performed in this work. [PR receipts](https://github.com/takatakca/1lv-marketplace-hub/pull/13).

@@ -1,6 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Zap, TrendingUp, ShieldCheck, Truck, RefreshCw, Store, Star, ArrowRight, BadgePercent, Sparkles, MapPin, PackageCheck } from "lucide-react";
+import {
+  Zap,
+  TrendingUp,
+  ShieldCheck,
+  Truck,
+  RefreshCw,
+  Store,
+  Star,
+  ArrowRight,
+  BadgePercent,
+  Sparkles,
+  MapPin,
+  PackageCheck,
+} from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
 import { ProductGrid } from "@/components/ProductGrid";
 import { ProductRail, SectionHead } from "@/components/ProductRail";
@@ -8,12 +21,16 @@ import { ProductImage } from "@/components/ProductImage";
 import { CountdownTimer } from "@/components/CountdownTimer";
 import { CouponStrip } from "@/components/CouponStrip";
 import { RecentlyViewed } from "@/components/RecentlyViewed";
-import { categories as demoCategoryMeta, formatCAD } from "@/lib/data";
+import { categories as demoCategoryMeta } from "@/lib/data";
 import { usePublicCatalog } from "@/hooks/use-public-catalog";
-import { FREE_SHIPPING_THRESHOLD_CAD } from "@/lib/canada-commerce";
+import { useOneLvLanguage } from "@/hooks/use-1lv-language";
+import { languageText, categoryName, formatLocalizedCAD } from "@/lib/marketplace-language";
 import { usePublicMarketplaceSettings } from "@/hooks/use-marketplace-settings";
 import { usePublicCategories } from "@/hooks/use-public-categories";
-import { listPublicCatalogProductsForVendor, searchPublicCatalogProducts } from "@/services/public-catalog";
+import {
+  listPublicCatalogProductsForVendor,
+  searchPublicCatalogProducts,
+} from "@/services/public-catalog";
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -26,7 +43,11 @@ export const Route = createFileRoute("/")({
           "Shop live marketplace products, active markdowns and Canadian sellers on 1LV.CA with protected checkout and returns on eligible items.",
       },
       { property: "og:title", content: "1LV.CA — Canada's deal marketplace" },
-      { property: "og:description", content: "Live marketplace products, Canadian sellers, active markdowns and protected checkout." },
+      {
+        property: "og:description",
+        content:
+          "Live marketplace products, Canadian sellers, active markdowns and protected checkout.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -34,6 +55,8 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
+  const language = useOneLvLanguage();
+  const t = languageText(language);
   const { settings } = usePublicMarketplaceSettings();
   const { products, vendors, demo, loading, error } = usePublicCatalog();
   const {
@@ -41,16 +64,12 @@ function Home() {
     loading: categoriesLoading,
     error: categoriesError,
   } = usePublicCategories();
-  const freeShippingThreshold =
-    settings?.free_shipping_threshold ?? FREE_SHIPPING_THRESHOLD_CAD;
+  const threshold = settings
+    ? formatLocalizedCAD(settings.free_shipping_threshold, language)
+    : null;
 
-  const rootPublicCategories = publicCategories.filter(
-    (category) => category.parent_slug === null,
-  );
-  const categoryRail =
-    rootPublicCategories.length > 0
-      ? rootPublicCategories
-      : publicCategories;
+  const rootPublicCategories = publicCategories.filter((category) => category.parent_slug === null);
+  const categoryRail = rootPublicCategories.length > 0 ? rootPublicCategories : publicCategories;
 
   const homeDealsQuery = useQuery({
     queryKey: ["public-marketplace-home", "deals"],
@@ -119,36 +138,29 @@ function Home() {
   const discounted = [
     ...(demo
       ? products.filter((p) => p.compareAt && p.compareAt > p.price)
-      : homeDealsQuery.data ?? []),
+      : (homeDealsQuery.data ?? [])),
   ].sort(
     (a, b) =>
       ((b.compareAt ?? b.price) - b.price) / (b.compareAt ?? b.price) -
-      (((a.compareAt ?? a.price) - a.price) / (a.compareAt ?? a.price)),
+      ((a.compareAt ?? a.price) - a.price) / (a.compareAt ?? a.price),
   );
   const maxDiscount = discounted.reduce((max, product) => {
     const compareAt = product.compareAt ?? product.price;
     if (compareAt <= product.price) return max;
-    return Math.max(
-      max,
-      Math.round(((compareAt - product.price) / compareAt) * 100),
-    );
+    return Math.max(max, Math.round(((compareAt - product.price) / compareAt) * 100));
   }, 0);
   const flash = discounted;
   const trending = demo
     ? [...products].sort((a, b) => b.sold - a.sold)
-    : homeTrendingQuery.data ?? [];
+    : (homeTrendingQuery.data ?? []);
   const local = demo
-    ? products.filter(
-        (p) => p.vendorCountry === "CA" || p.tags.includes("local"),
-      )
-    : homeCanadianQuery.data ?? [];
+    ? products.filter((p) => p.vendorCountry === "CA" || p.tags.includes("local"))
+    : (homeCanadianQuery.data ?? []);
   const newArrivals = demo
     ? [...products].sort(
-        (a, b) =>
-          new Date(b.createdAt ?? 0).getTime() -
-          new Date(a.createdAt ?? 0).getTime(),
+        (a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime(),
       )
-    : homeNewestQuery.data ?? [];
+    : (homeNewestQuery.data ?? []);
   const best = trending;
   const under25 = demo
     ? products.filter((p) => p.price < 25).slice(0, 4)
@@ -169,10 +181,8 @@ function Home() {
   const featuredVendors = featuredVendorBase.map((vendor, index) => ({
     vendor,
     items: demo
-      ? products
-          .filter((p) => p.vendorSlug === vendor.slug)
-          .slice(0, 3)
-      : featuredVendorProductQueries[index]?.data ?? [],
+      ? products.filter((p) => p.vendorSlug === vendor.slug).slice(0, 3)
+      : (featuredVendorProductQueries[index]?.data ?? []),
   }));
   const homeScopedLoading =
     !demo &&
@@ -196,18 +206,43 @@ function Home() {
   return (
     <AppLayout>
       {(loading || categoriesLoading || homeScopedLoading) && (
-        <div className="border-b border-border bg-muted/40 px-4 py-2 text-center text-xs text-muted-foreground">
-          Loading the live 1LV.CA marketplace…
+        <div
+          role="status"
+          className="border-b border-border bg-muted/40 px-4 py-2 text-center text-xs text-muted-foreground"
+        >
+          {t(
+            "Loading the live 1LV.CA marketplace…",
+            "Chargement du catalogue 1LV.CA…",
+            "Cargando el catálogo de 1LV.CA…",
+          )}
         </div>
       )}
       {!loading && (error || categoriesError || homeScopedError) && (
-        <div className="border-b border-destructive/20 bg-destructive/5 px-4 py-2 text-center text-xs text-destructive">
-          Live catalog unavailable. {demo ? "Showing authorized preview data." : "Please try again shortly."}
+        <div
+          role="alert"
+          className="border-b border-destructive/20 bg-destructive/5 px-4 py-2 text-center text-xs text-destructive"
+        >
+          {t("Live catalog unavailable.", "Catalogue indisponible.", "Catálogo no disponible.")}{" "}
+          {demo
+            ? t(
+                "Showing authorized preview data.",
+                "Aperçu des données autorisées.",
+                "Mostrando datos de vista previa autorizados.",
+              )
+            : t(
+                "Please try again shortly.",
+                "Réessayez dans quelques instants.",
+                "Vuelve a intentarlo en unos instantes.",
+              )}
         </div>
       )}
-      {!loading && !demo && products.length === 0 && (
+      {!loading && !error && !demo && products.length === 0 && (
         <div className="border-b border-border bg-muted/40 px-4 py-3 text-center text-sm text-muted-foreground">
-          No live products are published yet.
+          {t(
+            "No live products are published yet.",
+            "Aucun produit n’est encore publié.",
+            "Todavía no hay productos publicados.",
+          )}
         </div>
       )}
       {/* ---------- HERO MERCHANDISING ---------- */}
@@ -223,28 +258,62 @@ function Home() {
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider backdrop-blur">
                   <Zap size={12} className="text-deal deal-pulse" />{" "}
                   {demo
-                    ? "Preview deal event"
+                    ? t("Preview deal event", "Aperçu des offres", "Vista previa de ofertas")
                     : discounted.length > 0
-                      ? "Live marketplace savings"
-                      : "Live marketplace"}
+                      ? t("Live marketplace savings", "Rabais en cours", "Descuentos vigentes")
+                      : t("Live marketplace", "Place de marché", "Mercado en línea")}
                 </span>
                 <h1 className="mt-3 font-display text-3xl font-extrabold leading-[1.05] tracking-tight md:text-5xl">
-                  {maxDiscount > 0 ? `Up to ${maxDiscount}% off` : "Daily marketplace picks"}
+                  {maxDiscount > 0
+                    ? t(
+                        `Up to ${maxDiscount}% off`,
+                        `Jusqu’à ${maxDiscount} % de rabais`,
+                        `Hasta un ${maxDiscount} % de descuento`,
+                      )
+                    : t("Daily marketplace picks", "Sélection du jour", "Selección del día")}
                   <br />
-                  in CAD
+                  {t("Prices in CAD", "Prix en CAD", "Precios en CAD")}
                 </h1>
                 <p className="mt-3 text-sm text-white/80">
-                  {discounted.length > 0
-                    ? `Active marketplace markdowns. Free shipping over ${freeShippingThreshold} where eligible.`
-                    : `Free shipping over ${freeShippingThreshold} where eligible, with protected checkout.`}
+                  {threshold
+                    ? t(
+                        `Free shipping on eligible orders of ${threshold} or more.`,
+                        `Livraison gratuite dès ${threshold} sur les commandes admissibles.`,
+                        `Envío gratis en pedidos elegibles a partir de ${threshold}.`,
+                      )
+                    : t(
+                        "Check shipping terms before you order.",
+                        "Consultez les conditions de livraison avant de commander.",
+                        "Consulta las condiciones de envío antes de hacer tu pedido.",
+                      )}
                 </p>
                 <span className="mt-5 inline-flex items-center gap-2 rounded-md bg-deal px-5 py-2.5 text-sm font-bold text-deal-foreground transition group-hover:opacity-90">
-                  {discounted.length > 0 ? "Shop current deals" : "Browse marketplace"} <ArrowRight size={15} />
+                  {discounted.length > 0
+                    ? t("Shop current deals", "Voir les offres", "Ver ofertas")
+                    : t("Browse marketplace", "Explorer la boutique", "Explorar el mercado")}{" "}
+                  <ArrowRight size={15} />
                 </span>
                 <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-white/70">
-                  <span className="inline-flex items-center gap-1.5"><ShieldCheck size={13} className="text-electric" /> Buyer protection</span>
-                  <span className="inline-flex items-center gap-1.5"><Truck size={13} className="text-electric" /> Canada-wide shipping</span>
-                  <span className="inline-flex items-center gap-1.5"><RefreshCw size={13} className="text-electric" /> Returns on eligible items</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck size={13} className="text-electric" />{" "}
+                    {t("Buyer protection", "Protection des acheteurs", "Protección al comprador")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Truck size={13} className="text-electric" />{" "}
+                    {t(
+                      "Canada-wide shipping",
+                      "Livraison partout au Canada",
+                      "Envíos a todo Canadá",
+                    )}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <RefreshCw size={13} className="text-electric" />{" "}
+                    {t(
+                      "Returns on eligible items",
+                      "Retours sur les articles admissibles",
+                      "Devoluciones en artículos elegibles",
+                    )}
+                  </span>
                 </div>
               </div>
               {heroDeal && (
@@ -269,15 +338,23 @@ function Home() {
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-electric">
                       {p.compareAt && p.compareAt > p.price
-                        ? "Current markdown"
+                        ? t("Current markdown", "Rabais en cours", "Precio rebajado")
                         : p.sold > 0
-                          ? "Ordered on 1LV"
+                          ? t("Ordered on 1LV", "Commandé sur 1LV", "Pedido en 1LV")
                           : i === 0
-                            ? "New marketplace item"
-                            : "Marketplace item"}
+                            ? t("New marketplace item", "Nouvel article", "Nuevo artículo")
+                            : t(
+                                "Marketplace item",
+                                "Article du catalogue",
+                                "Artículo del catálogo",
+                              )}
                     </p>
-                    <p className="line-clamp-2 text-sm font-semibold text-navy group-hover:text-electric">{p.title}</p>
-                    <p className="mt-0.5 text-sm font-extrabold text-deal">{formatCAD(p.price)}</p>
+                    <p className="line-clamp-2 text-sm font-semibold text-navy group-hover:text-electric">
+                      {p.title}
+                    </p>
+                    <p className="mt-0.5 text-sm font-extrabold text-deal">
+                      {formatLocalizedCAD(p.price, language)}
+                    </p>
                   </div>
                 </Link>
               ))}
@@ -291,9 +368,7 @@ function Home() {
         <div className="mx-auto max-w-7xl px-2 py-4">
           <div className="scrollbar-hide flex gap-1 overflow-x-auto">
             {categoryRail.map((category) => {
-              const meta = demoCategoryMeta.find(
-                (item) => item.slug === category.slug,
-              );
+              const meta = demoCategoryMeta.find((item) => item.slug === category.slug);
               return (
                 <Link
                   key={category.slug}
@@ -305,7 +380,7 @@ function Home() {
                     {meta?.emoji ?? "📦"}
                   </div>
                   <span className="text-[11px] font-medium leading-tight text-navy group-hover:text-electric">
-                    {category.name_en}
+                    {categoryName(category, language)}
                   </span>
                 </Link>
               );
@@ -319,57 +394,133 @@ function Home() {
         <div className="mx-auto max-w-7xl px-4 py-5">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-electric">Live marketplace</p>
-              <h2 className="font-display text-xl font-extrabold tracking-tight text-navy md:text-2xl">Shop your way</h2>
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-electric">
+                {t("Live marketplace", "Place de marché", "Mercado en línea")}
+              </p>
+              <h2 className="font-display text-xl font-extrabold tracking-tight text-navy md:text-2xl">
+                {t("Shop your way", "Magasinez à votre façon", "Compra a tu manera")}
+              </h2>
             </div>
             <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-              <span className="rounded-full bg-muted px-2.5 py-1">Live product feed</span>
-              <span className="rounded-full bg-muted px-2.5 py-1">Active seller feed</span>
-              <span className="rounded-full bg-muted px-2.5 py-1">CAD checkout</span>
+              <span className="rounded-full bg-muted px-2.5 py-1">
+                {t("Live product feed", "Catalogue de produits", "Catálogo de productos")}
+              </span>
+              <span className="rounded-full bg-muted px-2.5 py-1">
+                {t("Active seller feed", "Vendeurs actifs", "Vendedores activos")}
+              </span>
+              <span className="rounded-full bg-muted px-2.5 py-1">
+                {t("CAD checkout", "Paiement en dollars canadiens", "Pago en dólares canadienses")}
+              </span>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-            <Link to="/deals" className="group rounded-xl border border-border bg-card p-4 shadow-merch transition hover:-translate-y-0.5 hover:border-deal/40 hover:shadow-merch-hover">
+            <Link
+              to="/deals"
+              className="group rounded-xl border border-border bg-card p-4 shadow-merch transition hover:-translate-y-0.5 hover:border-deal/40 hover:shadow-merch-hover"
+            >
               <div className="flex items-center justify-between">
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-deal/10 text-deal"><BadgePercent size={18} /></span>
-                <ArrowRight size={15} className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-deal" />
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-deal/10 text-deal">
+                  <BadgePercent size={18} />
+                </span>
+                <ArrowRight
+                  size={15}
+                  className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-deal"
+                />
               </div>
-              <div className="mt-3 text-sm font-extrabold text-navy">Current deals</div>
-              <div className="mt-0.5 text-xs text-muted-foreground">Active marketplace markdowns</div>
+              <div className="mt-3 text-sm font-extrabold text-navy">
+                {t("Current deals", "Offres du moment", "Ofertas actuales")}
+              </div>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                {t("Active marketplace markdowns", "Rabais en vigueur", "Descuentos vigentes")}
+              </div>
             </Link>
 
-            <Link to="/trending" className="group rounded-xl border border-border bg-card p-4 shadow-merch transition hover:-translate-y-0.5 hover:border-electric/40 hover:shadow-merch-hover">
+            <Link
+              to="/trending"
+              className="group rounded-xl border border-border bg-card p-4 shadow-merch transition hover:-translate-y-0.5 hover:border-electric/40 hover:shadow-merch-hover"
+            >
               <div className="flex items-center justify-between">
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-electric/10 text-electric"><TrendingUp size={18} /></span>
-                <ArrowRight size={15} className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-electric" />
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-electric/10 text-electric">
+                  <TrendingUp size={18} />
+                </span>
+                <ArrowRight
+                  size={15}
+                  className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-electric"
+                />
               </div>
-              <div className="mt-3 text-sm font-extrabold text-navy">Best sellers</div>
-              <div className="mt-0.5 text-xs text-muted-foreground">Ranked by recorded paid-unit sales</div>
+              <div className="mt-3 text-sm font-extrabold text-navy">
+                {t("Best sellers", "Meilleures ventes", "Los más vendidos")}
+              </div>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                {t(
+                  "Ranked by recorded paid-unit sales",
+                  "Classement selon les unités payées",
+                  "Clasificación por unidades pagadas",
+                )}
+              </div>
             </Link>
 
-            <Link to="/new-arrivals" className="group rounded-xl border border-border bg-card p-4 shadow-merch transition hover:-translate-y-0.5 hover:border-electric/40 hover:shadow-merch-hover">
+            <Link
+              to="/new-arrivals"
+              className="group rounded-xl border border-border bg-card p-4 shadow-merch transition hover:-translate-y-0.5 hover:border-electric/40 hover:shadow-merch-hover"
+            >
               <div className="flex items-center justify-between">
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-electric/10 text-electric"><Sparkles size={18} /></span>
-                <ArrowRight size={15} className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-electric" />
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-electric/10 text-electric">
+                  <Sparkles size={18} />
+                </span>
+                <ArrowRight
+                  size={15}
+                  className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-electric"
+                />
               </div>
-              <div className="mt-3 text-sm font-extrabold text-navy">New arrivals</div>
-              <div className="mt-0.5 text-xs text-muted-foreground">Recently published marketplace items</div>
+              <div className="mt-3 text-sm font-extrabold text-navy">
+                {t("New arrivals", "Nouveautés", "Novedades")}
+              </div>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                {t(
+                  "Recently published marketplace items",
+                  "Articles ajoutés récemment",
+                  "Artículos recién publicados",
+                )}
+              </div>
             </Link>
 
-            <Link to="/search" className="group rounded-xl border border-border bg-card p-4 shadow-merch transition hover:-translate-y-0.5 hover:border-success/40 hover:shadow-merch-hover">
+            <Link
+              to="/search"
+              className="group rounded-xl border border-border bg-card p-4 shadow-merch transition hover:-translate-y-0.5 hover:border-success/40 hover:shadow-merch-hover"
+            >
               <div className="flex items-center justify-between">
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-success/10 text-success"><MapPin size={18} /></span>
-                <ArrowRight size={15} className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-success" />
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-success/10 text-success">
+                  <MapPin size={18} />
+                </span>
+                <ArrowRight
+                  size={15}
+                  className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-success"
+                />
               </div>
-              <div className="mt-3 text-sm font-extrabold text-navy">Canadian sellers</div>
-              <div className="mt-0.5 text-xs text-muted-foreground">Products from Canadian vendors</div>
+              <div className="mt-3 text-sm font-extrabold text-navy">
+                {t("Canadian sellers", "Vendeurs canadiens", "Vendedores de Canadá")}
+              </div>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                {t(
+                  "Products from Canadian vendors",
+                  "Produits de vendeurs du Canada",
+                  "Productos de vendedores canadienses",
+                )}
+              </div>
             </Link>
           </div>
 
           <div className="mt-3 flex items-center gap-2 rounded-lg bg-navy px-3 py-2 text-[11px] text-white/80">
             <PackageCheck size={14} className="shrink-0 text-electric" />
-            <span>Marketplace orders use server-validated pricing, inventory and payment totals before payment.</span>
+            <span>
+              {t(
+                "Marketplace orders use server-validated pricing, inventory and payment totals before payment.",
+                "Le serveur vérifie les prix, les stocks et le total avant le paiement.",
+                "El servidor comprueba los precios, las existencias y el total antes del pago.",
+              )}
+            </span>
           </div>
         </div>
       </section>
@@ -380,9 +531,13 @@ function Home() {
       <section className="surface-2 border-y border-border">
         <div className="mx-auto max-w-7xl px-4 py-7">
           <SectionHead
-            eyebrow={demo ? "Preview event" : "Active markdowns"}
-            title="⚡ Current deals"
-            action="Shop all deals"
+            eyebrow={
+              demo
+                ? t("Preview event", "Aperçu", "Vista previa")
+                : t("Active markdowns", "Rabais en vigueur", "Descuentos vigentes")
+            }
+            title={t("⚡ Current deals", "⚡ Offres du moment", "⚡ Ofertas actuales")}
+            action={t("Shop all deals", "Voir toutes les offres", "Ver todas las ofertas")}
             actionTo="/deals"
           >
             {demo ? <CountdownTimer /> : null}
@@ -393,21 +548,46 @@ function Home() {
 
       {/* ---------- VALUE PICKS ---------- */}
       <section className="mx-auto max-w-7xl px-4 py-7">
-        <SectionHead eyebrow="Budget buys" title="Value picks under $25" action="More deals" actionTo="/deals" />
+        <SectionHead
+          eyebrow={t("Budget buys", "Petits prix", "Precios bajos")}
+          title={t(
+            "Value picks under $25",
+            "Sélection à moins de 25 $",
+            "Selección por menos de 25 CAD",
+          )}
+          action={t("More deals", "Autres offres", "Más ofertas")}
+          actionTo="/deals"
+        />
         <div className="grid gap-3 lg:grid-cols-[320px_1fr]">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
             {[
-              { label: "Under $10", to: "/deals", tone: "bg-deal text-deal-foreground" },
-              { label: "Shipping terms", to: "/shipping", tone: "bg-success text-success-foreground" },
-              { label: "Canadian sellers 🇨🇦", to: "/search", tone: "bg-navy text-navy-foreground" },
-              { label: "New arrivals", to: "/new-arrivals", tone: "bg-electric text-electric-foreground" },
-            ].map((t) => (
+              {
+                label: t("Under $10", "Moins de 10 $", "Menos de 10 CAD"),
+                to: "/deals",
+                tone: "bg-deal text-deal-foreground",
+              },
+              {
+                label: t("Shipping terms", "Conditions de livraison", "Condiciones de envío"),
+                to: "/shipping",
+                tone: "bg-success text-success-foreground",
+              },
+              {
+                label: t("Canadian sellers 🇨🇦", "Vendeurs canadiens 🇨🇦", "Vendedores de Canadá 🇨🇦"),
+                to: "/search",
+                tone: "bg-navy text-navy-foreground",
+              },
+              {
+                label: t("New arrivals", "Nouveautés", "Novedades"),
+                to: "/new-arrivals",
+                tone: "bg-electric text-electric-foreground",
+              },
+            ].map((tile) => (
               <Link
-                key={t.label}
-                to={t.to as "/"}
-                className={`flex items-center justify-between rounded-lg px-4 py-3 text-sm font-bold shadow-merch transition hover:opacity-90 ${t.tone}`}
+                key={tile.to}
+                to={tile.to as "/"}
+                className={`flex items-center justify-between rounded-lg px-4 py-3 text-sm font-bold shadow-merch transition hover:opacity-90 ${tile.tone}`}
               >
-                {t.label} <ArrowRight size={15} />
+                {tile.label} <ArrowRight size={15} />
               </Link>
             ))}
           </div>
@@ -418,9 +598,19 @@ function Home() {
       {/* ---------- TRENDING ---------- */}
       <section className="surface-2 border-y border-border">
         <div className="mx-auto max-w-7xl px-4 py-7">
-          <SectionHead eyebrow="Rising fast" title="Trending now" action="See ranking" actionTo="/trending">
+          <SectionHead
+            eyebrow={t("Rising fast", "En vedette", "Destacados")}
+            title={t("Trending now", "Tendances du moment", "Tendencias actuales")}
+            action={t("See ranking", "Voir le classement", "Ver clasificación")}
+            actionTo="/trending"
+          >
             <span className="hidden items-center gap-1 rounded-full bg-deal/10 px-2 py-1 text-[11px] font-bold text-deal sm:inline-flex">
-              <TrendingUp size={12} /> Based on marketplace sales
+              <TrendingUp size={12} />{" "}
+              {t(
+                "Based on marketplace sales",
+                "Selon les ventes sur 1LV",
+                "Según las ventas en 1LV",
+              )}
             </span>
           </SectionHead>
           <ProductGrid products={trending.slice(0, 6)} cols={6} ranked />
@@ -429,12 +619,24 @@ function Home() {
 
       {/* ---------- FEATURED STORES ---------- */}
       <section className="mx-auto max-w-7xl px-4 py-7">
-        <SectionHead eyebrow="Active sellers" title="Marketplace stores" action="Browse marketplace" actionTo="/categories" />
+        <SectionHead
+          eyebrow={t("Active sellers", "Vendeurs actifs", "Vendedores activos")}
+          title={t("Marketplace stores", "Boutiques de la place de marché", "Tiendas del mercado")}
+          action={t("Browse marketplace", "Explorer la boutique", "Explorar el mercado")}
+          actionTo="/categories"
+        />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {featuredVendors.map(({ vendor, items }) => (
             <div key={vendor.slug} className="merch-card group overflow-hidden">
               <div className="relative h-24 overflow-hidden bg-muted">
-                <ProductImage src={items[0]?.images[0]} alt={`${vendor.name} storefront`} />
+                <ProductImage
+                  src={items[0]?.images[0]}
+                  alt={t(
+                    `${vendor.name} storefront`,
+                    `Boutique de ${vendor.name}`,
+                    `Tienda de ${vendor.name}`,
+                  )}
+                />
                 <div className="absolute inset-0 bg-gradient-to-t from-navy/80 to-transparent" />
                 <div className="absolute bottom-2 left-2 flex items-center gap-2">
                   <div className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-electric text-sm font-extrabold text-white">
@@ -458,21 +660,26 @@ function Home() {
               </div>
               <div className="flex items-center gap-1.5 p-2">
                 {items.slice(0, 3).map((p) => (
-                  <div key={p.id} className="relative aspect-square flex-1 overflow-hidden rounded-md bg-muted">
+                  <div
+                    key={p.id}
+                    className="relative aspect-square flex-1 overflow-hidden rounded-md bg-muted"
+                  >
                     <ProductImage src={p.images[0]} alt={p.title} zoom={false} />
                   </div>
                 ))}
               </div>
               <div className="flex items-center justify-between border-t border-border px-3 py-2">
                 <span className="text-[11px] text-muted-foreground">
-                  {items.length > 0 ? "Live products available" : "Visit storefront"}
+                  {items.length > 0
+                    ? t("Live products available", "Produits disponibles", "Productos disponibles")
+                    : t("Visit storefront", "Visiter la boutique", "Visitar tienda")}
                 </span>
                 <Link
                   to="/store/$slug"
                   params={{ slug: vendor.slug }}
                   className="inline-flex items-center gap-1 text-xs font-bold text-electric hover:underline"
                 >
-                  <Store size={12} /> Shop store
+                  <Store size={12} /> {t("Shop store", "Voir la boutique", "Ver tienda")}
                 </Link>
               </div>
             </div>
@@ -483,21 +690,40 @@ function Home() {
       {/* ---------- NEW ARRIVALS RAIL ---------- */}
       <section className="surface-2 border-y border-border">
         <div className="mx-auto max-w-7xl px-4 py-7">
-          <SectionHead eyebrow="Just landed" title="New arrivals" action="Browse new" actionTo="/new-arrivals" />
+          <SectionHead
+            eyebrow={t("Just landed", "Tout juste ajoutés", "Recién llegados")}
+            title={t("New arrivals", "Nouveautés", "Novedades")}
+            action={t("Browse new", "Voir les nouveautés", "Ver novedades")}
+            actionTo="/new-arrivals"
+          />
           <ProductRail products={newArrivals} />
         </div>
       </section>
 
       {/* ---------- CANADIAN SELLERS ---------- */}
       <section className="mx-auto max-w-7xl px-4 py-7">
-        <SectionHead eyebrow="Ships from Canada" title="Local Canadian sellers 🇨🇦" action="Discover" actionTo="/search" />
+        <SectionHead
+          eyebrow={t("Canadian businesses", "Entreprises canadiennes", "Empresas canadienses")}
+          title={t("Local Canadian sellers 🇨🇦", "Vendeurs canadiens 🇨🇦", "Vendedores de Canadá 🇨🇦")}
+          action={t("Discover", "Découvrir", "Descubrir")}
+          actionTo="/search"
+        />
         <ProductGrid products={local.slice(0, 6)} cols={6} />
       </section>
 
       {/* ---------- BEST SELLERS ---------- */}
       <section className="surface-2 border-y border-border">
         <div className="mx-auto max-w-7xl px-4 py-7">
-          <SectionHead eyebrow="Recorded sales" title="Most ordered products" action="See ranking" actionTo="/trending" />
+          <SectionHead
+            eyebrow={t("Recorded sales", "Ventes enregistrées", "Ventas registradas")}
+            title={t(
+              "Most ordered products",
+              "Articles les plus commandés",
+              "Productos más pedidos",
+            )}
+            action={t("See ranking", "Voir le classement", "Ver clasificación")}
+            actionTo="/trending"
+          />
           <ProductRail products={best} />
         </div>
       </section>
@@ -506,14 +732,22 @@ function Home() {
 
       {/* ---------- RECOMMENDED FEED ---------- */}
       <section className="mx-auto max-w-7xl px-4 py-8">
-        <SectionHead eyebrow="Keep browsing" title="Explore more products" />
+        <SectionHead
+          eyebrow={t("Keep browsing", "Poursuivez votre visite", "Sigue explorando")}
+          title={t(
+            "Explore more products",
+            "Découvrez d’autres produits",
+            "Descubre más productos",
+          )}
+        />
         <ProductGrid products={products} cols={6} />
         <div className="mt-6 text-center">
           <Link
             to="/search"
             className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-6 py-3 text-sm font-bold text-navy shadow-merch hover:border-electric hover:text-electric"
           >
-            Load more products <ArrowRight size={15} />
+            {t("Load more products", "Voir plus de produits", "Ver más productos")}{" "}
+            <ArrowRight size={15} />
           </Link>
         </div>
       </section>
@@ -522,20 +756,36 @@ function Home() {
       <section className="surface-ink bg-navy">
         <div className="mx-auto grid max-w-7xl items-center gap-6 px-4 py-10 text-white md:grid-cols-[1.4fr_1fr]">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-electric">Sell on 1LV.CA</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-electric">
+              {t("Sell on 1LV.CA", "Vendre sur 1LV.CA", "Vende en 1LV.CA")}
+            </p>
             <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight md:text-3xl">
-              Reach Canadian shoppers. Get paid in CAD.
+              {t(
+                "Reach Canadian shoppers. Get paid in CAD.",
+                "Trouvez des clients au Canada. Recevez vos paiements en dollars canadiens.",
+                "Llega a clientes de Canadá. Cobra en dólares canadienses.",
+              )}
             </h2>
             <p className="mt-2 max-w-lg text-sm text-white/70">
-              Create listings, manage orders from one dashboard, and track eligible earnings and payout status in CAD.
+              {t(
+                "Create listings, manage orders from one dashboard, and track eligible earnings and payout status in CAD.",
+                "Publiez vos articles, gérez vos commandes et suivez vos revenus admissibles et vos versements en dollars canadiens.",
+                "Publica artículos, gestiona pedidos y consulta tus ingresos elegibles y el estado de tus pagos en dólares canadienses.",
+              )}
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row md:justify-end">
-            <Link to="/become-a-vendor" className="rounded-md bg-electric px-6 py-3 text-center text-sm font-bold text-electric-foreground hover:opacity-90">
-              Apply to sell
+            <Link
+              to="/become-a-vendor"
+              className="rounded-md bg-electric px-6 py-3 text-center text-sm font-bold text-electric-foreground hover:opacity-90"
+            >
+              {t("Apply to sell", "Devenir vendeur", "Solicita ser vendedor")}
             </Link>
-            <Link to="/vendor-pricing" className="rounded-md border border-white/25 px-6 py-3 text-center text-sm font-semibold hover:bg-white/10">
-              See pricing
+            <Link
+              to="/vendor-pricing"
+              className="rounded-md border border-white/25 px-6 py-3 text-center text-sm font-semibold hover:bg-white/10"
+            >
+              {t("See pricing", "Voir les tarifs", "Ver tarifas")}
             </Link>
           </div>
         </div>

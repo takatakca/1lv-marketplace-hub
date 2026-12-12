@@ -387,13 +387,18 @@ async function handleEvent(evt: StripeEvent) {
           break;
         }
 
-        if (
-          ["paid", "partially_refunded", "refunded"].includes(
-            order.payment_status,
-          )
-        ) {
+        // Historical intents already requested a Stripe receipt. Only new,
+        // explicitly tagged intents use the separate SMTP delivery ledger.
+        const receipt = async () => {
+          if (meta.receipt_channel !== "1lv_smtp_v1" || obj.receipt_email) return;
+          const { deliverOrderReceipt } = await import("@/lib/order-receipt.server");
+          await deliverOrderReceipt(supabaseAdmin, orderId, paymentIntentId, amountReceived, paymentCurrency);
+        };
+        if (order.payment_status === "paid") {
+          await receipt();
           break;
         }
+        if (!["unpaid", "failed"].includes(order.payment_status)) break;
 
         const { data: inventoryCommitted, error: inventoryError } =
           await supabaseAdmin.rpc(
@@ -412,11 +417,13 @@ async function handleEvent(evt: StripeEvent) {
           })
           .eq("id", orderId)
           .eq("stripe_payment_intent_id", paymentIntentId)
+          .in("payment_status", ["unpaid", "failed"])
           .select("id, order_number")
           .maybeSingle();
 
         if (updateError) throw updateError;
 
+        if (updated && committed) await receipt();
         if (updated && !committed) {
           await notifyAdmins(
             supabaseAdmin,
@@ -433,12 +440,13 @@ async function handleEvent(evt: StripeEvent) {
       const orderId = meta.order_id;
       const paymentIntentId = typeof obj.id === "string" ? obj.id : null;
       if (orderId && paymentIntentId) {
-        await supabaseAdmin
+        const { error } = await supabaseAdmin
           .from("orders")
           .update({ payment_status: "failed" })
           .eq("id", orderId)
           .eq("stripe_payment_intent_id", paymentIntentId)
           .in("payment_status", ["unpaid", "failed"]);
+        if (error) throw error;
       }
       break;
     }
@@ -982,6 +990,7 @@ export const Route = createFileRoute("/api/public/webhooks/stripe")({
           typeof evt.type !== "string" ||
           !evt.data ||
           typeof evt.data.object !== "object" ||
+          Array.isArray(evt.data.object) ||
           evt.data.object === null
         ) {
           return new Response("Invalid Stripe event", { status: 400 });

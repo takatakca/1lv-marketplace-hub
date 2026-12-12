@@ -1,5 +1,13 @@
 # 1LV.CA — ARCHITECTURE DECISIONS
 
+## 2026-12-12 UTC — PR #13
+
+Only a newly created order can bind a cart revision. Unchanged product, variant, quantity and revision must agree. Locks, missing proof, active guest merges and legacy rows favor keeping items. For guests the original checkout capability and exact paid order are required. A verified webhook transition with committed stock enables reconciliation. Refunded orders cannot be overwritten by a late success.
+
+Address storage is opt-in with ten entries per authorized account, no order backfill and no browser copy. A mismatched expected account fails even with a valid new session. Product and search histories are off by default. The invitation offers no invented discount. The language preference, essential checkout and login storage are separate.
+
+New payment intents carry a dedicated receipt marker without forwarding a receipt email to Stripe. Legacy intents remain untouched. SMTP acceptance, a clear rejection and an ambiguous response have separate outcomes. Unknown delivery outcomes cannot be retried automatically. The ledger stores no address or message body.
+
 ## 2026-12-10 — PR #13
 
 Shared guest transfers and guest mutations use the same origin-wide Web Lock. The cart snapshot records the consumed merge ID with the remaining lines in a single storage write. An interrupted cleanup can therefore be retried safely. Legacy cart arrays remain readable. The transfer uses the session token belonging to the journal owner. A browser lacking Web Locks can browse an account cart, while transfer of an existing guest cart requires lock support. [PR receipts](https://github.com/takatakca/1lv-marketplace-hub/pull/13).

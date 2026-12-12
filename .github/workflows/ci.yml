@@ -62,6 +62,12 @@ jobs:
           node scripts/payment-status-tests.mjs
           node scripts/guest-payment-tests.mjs
           node scripts/guest-cart-merge-tests.mjs
+          node scripts/signed-webhook-tests.mjs
+          node scripts/order-receipt-tests.mjs
+          node --experimental-strip-types scripts/language-tests.mjs
+          node --experimental-strip-types scripts/privacy-preferences-tests.mjs
+          node scripts/checkout-language-tests.mjs
+          node scripts/shipping-address-tests.mjs
           CHROME_BIN="$(command -v google-chrome)" node scripts/guest-cart-browser-tests.mjs
           node --experimental-strip-types scripts/search-schema-tests.mjs
 
@@ -129,6 +135,13 @@ jobs:
           TAKATAK_1LV_API_KEY: ${{ github.sha }}
           TAKATAK_DRAIN_CRON_SECRET: "ci-takatak-drain-secret-000000000000000000"
           INVENTORY_MAINTENANCE_CRON_SECRET: "ci-inventory-maintenance-secret-000000000000000"
+          # Non-routable configuration for the local readiness check. No delivery.
+          ORDER_RECEIPTS_SMTP_ENABLED: "true"
+          SMTP_HOST: "smtp.example.invalid"
+          SMTP_PORT: "587"
+          SMTP_USER: "ci"
+          SMTP_PASS: "ci-placeholder"
+          SMTP_FROM: "ci@example.invalid"
           HEALTH_SKIP_DATABASE_CHECK: "1"
           RELEASE_REVISION: ${{ github.sha }}
         run: |
@@ -246,6 +259,13 @@ jobs:
           TAKATAK_1LV_API_KEY: ${{ github.sha }}
           TAKATAK_DRAIN_CRON_SECRET: "ci-takatak-drain-secret-000000000000000000"
           INVENTORY_MAINTENANCE_CRON_SECRET: "ci-inventory-maintenance-secret-000000000000000"
+          # Non-routable configuration for the local readiness check. No delivery.
+          ORDER_RECEIPTS_SMTP_ENABLED: "true"
+          SMTP_HOST: "smtp.example.invalid"
+          SMTP_PORT: "587"
+          SMTP_USER: "ci"
+          SMTP_PASS: "ci-placeholder"
+          SMTP_FROM: "ci@example.invalid"
           HEALTH_SKIP_DATABASE_CHECK: "1"
           RELEASE_REVISION: ${{ github.sha }}
         run: |

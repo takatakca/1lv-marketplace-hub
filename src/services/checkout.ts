@@ -84,7 +84,9 @@ export async function createOrder(input: CheckoutInput): Promise<CheckoutResult>
   }
 
   if (uuidItems.length !== input.items.length) {
-    throw new Error("Your cart contains a mix of demo and live products. Remove the demo items before checkout.");
+    throw new Error(
+      "Your cart contains a mix of demo and live products. Remove the demo items before checkout.",
+    );
   }
 
   const checkoutKey = input.checkout_key ?? crypto.randomUUID();
@@ -95,6 +97,8 @@ export async function createOrder(input: CheckoutInput): Promise<CheckoutResult>
         productId: item.productId,
         variantId: item.variantId ?? null,
         quantity: item.qty,
+        cartRevision: item.cartRevision,
+        guestRevision: item.guestRevision,
       })),
       email: input.email,
       phone: input.phone,
@@ -121,7 +125,11 @@ export async function createOrder(input: CheckoutInput): Promise<CheckoutResult>
   };
 }
 
-export async function getOrderByNumber(orderNumber: string, checkoutKey?: string | null) {
+export async function getOrderByNumber(
+  orderNumber: string,
+  checkoutKey?: string | null,
+  expectedCustomerId?: string,
+) {
   type OrderShape = {
     id?: string;
     order_number: string;
@@ -144,17 +152,21 @@ export async function getOrderByNumber(orderNumber: string, checkoutKey?: string
     data: { session },
   } = await supabase.auth.getSession();
 
+  // Account detail must never fall through to a guest capability on a shared device.
+  if (expectedCustomerId !== undefined && session?.user.id !== expectedCustomerId) return null;
   if (session) {
-    const { data } = await supabase
+    let query = supabase
       .from("orders")
       .select("id, order_number, total, status, payment_status, created_at, order_items(*)")
-      .eq("order_number", orderNumber)
-      .maybeSingle();
-
-    if (data) return data as unknown as OrderShape | null;
+      .eq("order_number", orderNumber);
+    if (expectedCustomerId !== undefined) {
+      query = query.eq("customer_id", expectedCustomerId);
+    }
+    const { data } = await query.maybeSingle();
+    if (data) return data as unknown as OrderShape;
   }
 
-  if (!checkoutKey) return null;
+  if (expectedCustomerId !== undefined || !checkoutKey) return null;
 
   const { data, error } = await supabase.rpc(
     "lookup_guest_order" as never,

@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { subscribePrivacy } from "@/lib/privacy-preferences";
+import { useOneLvLanguage } from "@/hooks/use-1lv-language";
+import {
+  categoryName,
+  chipLabel,
+  formatLocalizedCAD,
+  languageText,
+  localeFor,
+} from "@/lib/marketplace-language";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { Search, Mic, MicOff, X, Clock, TrendingUp, Store, Tag } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -62,22 +71,56 @@ export function AISearchBar({
   className?: string;
 }) {
   const navigate = useNavigate();
-  const { products: catalogProducts, vendors: catalogVendors, demo } =
-    usePublicCatalog();
+  const language = useOneLvLanguage();
+  const t = languageText(language);
+  const suggestionsId = useId();
+  const searchLabel = t("Search products", "Rechercher des produits", "Buscar productos");
+  const voiceUnavailable = t(
+    "Voice search not supported on this browser",
+    "La recherche vocale n’est pas prise en charge par ce navigateur.",
+    "Este navegador no admite la búsqueda por voz.",
+  );
+  const errors = {
+    unsupported: voiceUnavailable,
+    denied: t(
+      "Microphone permission denied. Enable it in your browser settings.",
+      "Accès au microphone refusé. Autorisez-le dans les paramètres du navigateur.",
+      "Acceso al micrófono denegado. Actívalo en los ajustes del navegador.",
+    ),
+    silent: t(
+      "No speech detected. Please try again.",
+      "Aucune voix détectée. Réessayez.",
+      "No se detectó voz. Inténtalo de nuevo.",
+    ),
+    failed: t(
+      "Voice search failed. Please try again.",
+      "La recherche vocale a échoué. Réessayez.",
+      "La búsqueda por voz falló. Inténtalo de nuevo.",
+    ),
+    start: t(
+      "Voice search could not start on this browser",
+      "Impossible de lancer la recherche vocale sur ce navigateur.",
+      "No se pudo iniciar la búsqueda por voz en este navegador.",
+    ),
+  };
+  const { products: catalogProducts, vendors: catalogVendors, demo } = usePublicCatalog();
   const { categories: publicCategories } = usePublicCategories();
   const [q, setQ] = useState(initialQuery);
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
   const [listening, setListening] = useState(false);
-  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<keyof typeof errors | null>(null);
   const [voiceSupported, setVoiceSupported] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
+  useEffect(() => setQ(initialQuery), [initialQuery]);
+
   useEffect(() => {
     setRecent(getRecentSearches());
     setVoiceSupported(!!getRecognitionCtor());
+    return subscribePrivacy(() => setRecent(getRecentSearches()));
   }, []);
 
   useEffect(() => {
@@ -93,42 +136,29 @@ export function AISearchBar({
   const categorySuggestions = useMemo(
     () =>
       publicCategories.map((category) => {
-        const meta = demoCategoryMeta.find(
-          (item) => item.slug === category.slug,
-        );
+        const meta = demoCategoryMeta.find((item) => item.slug === category.slug);
         return {
           slug: category.slug,
-          name: category.name_en,
+          name: categoryName(category, language),
           aliases:
             demo && meta
               ? meta.subcategories
               : publicCategories
-                  .filter(
-                    (item) => item.parent_slug === category.slug,
-                  )
-                  .map((item) => item.name_en),
+                  .filter((item) => item.parent_slug === category.slug)
+                  .map((item) => categoryName(item, language)),
           emoji: meta?.emoji ?? "📦",
         };
       }),
-    [publicCategories, demo],
+    [publicCategories, demo, language],
   );
 
   const suggestions = useMemo(
-    () =>
-      getSuggestions(
-        q,
-        8,
-        catalogProducts,
-        catalogVendors,
-        categorySuggestions,
-      ),
+    () => getSuggestions(q, 8, catalogProducts, catalogVendors, categorySuggestions),
     [q, catalogProducts, catalogVendors, categorySuggestions],
   );
   const quickChips = demo
     ? QUICK_CHIPS
-    : QUICK_CHIPS.filter(
-        (chip) => chip.label !== "Free shipping" && chip.label !== "Top rated",
-      );
+    : QUICK_CHIPS.filter((chip) => chip.label !== "Free shipping");
 
   const runSearch = async (raw: string) => {
     const term = raw.trim();
@@ -141,8 +171,6 @@ export function AISearchBar({
       : {
           ...params,
           freeShipping: false,
-          rating: 0,
-          sort: params.sort === "rating" ? "relevance" : params.sort,
         };
     navigate({
       to: "/search",
@@ -159,7 +187,7 @@ export function AISearchBar({
     setVoiceError(null);
     const Ctor = getRecognitionCtor();
     if (!Ctor) {
-      setVoiceError("Voice search not supported on this browser");
+      setVoiceError("unsupported");
       return;
     }
     if (listening) {
@@ -169,7 +197,7 @@ export function AISearchBar({
     try {
       const rec = new Ctor();
       recognitionRef.current = rec;
-      rec.lang = typeof navigator !== "undefined" ? navigator.language || "en-CA" : "en-CA";
+      rec.lang = localeFor(language);
       rec.interimResults = true;
       rec.continuous = false;
       rec.onresult = (e) => {
@@ -183,10 +211,10 @@ export function AISearchBar({
         const code = e?.error;
         setVoiceError(
           code === "not-allowed" || code === "service-not-allowed"
-            ? "Microphone permission denied. Enable it in your browser settings."
+            ? "denied"
             : code === "no-speech"
-              ? "Didn't catch that — try again."
-              : "Voice search failed. Please try again.",
+              ? "silent"
+              : "failed",
         );
         setListening(false);
       };
@@ -198,7 +226,7 @@ export function AISearchBar({
       setListening(true);
       setOpen(true);
     } catch {
-      setVoiceError("Voice search could not start on this browser");
+      setVoiceError("start");
       setListening(false);
     }
   };
@@ -211,7 +239,7 @@ export function AISearchBar({
       (demo && preview.freeShipping) ||
       preview.canadian ||
       preview.sale ||
-      (demo && preview.rating !== undefined));
+      preview.rating !== undefined);
 
   const go = (s: Suggestion) => {
     setOpen(false);
@@ -221,8 +249,22 @@ export function AISearchBar({
   };
 
   return (
-    <div ref={wrapRef} className={cn("relative w-full", className)}>
-      <form onSubmit={onSubmit} role="search">
+    <div
+      ref={wrapRef}
+      className={cn("relative w-full", className)}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+          setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          event.preventDefault();
+          inputRef.current?.focus();
+          setOpen(false);
+        }
+      }}
+    >
+      <form onSubmit={onSubmit} role="search" aria-label={searchLabel}>
         <div
           className={cn(
             "flex w-full overflow-hidden rounded-lg border border-border bg-white focus-within:border-electric focus-within:shadow-glow",
@@ -237,15 +279,21 @@ export function AISearchBar({
               setOpen(true);
             }}
             onFocus={() => setOpen(true)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setOpen(false);
-            }}
+            onClick={() => setOpen(true)}
             type="search"
-            role="combobox"
-            aria-expanded={open}
-            aria-controls="ai-search-suggestions"
-            aria-label="Search products"
-            placeholder={listening ? "Listening…" : compact ? "Search products…" : "Try “wireless headphones under $50 from Canada”"}
+            aria-controls={open ? suggestionsId : undefined}
+            aria-label={searchLabel}
+            placeholder={
+              listening
+                ? t("Listening…", "À l’écoute…", "Escuchando…")
+                : compact
+                  ? searchLabel + "…"
+                  : t(
+                      "Search products, stores or categories…",
+                      "Rechercher des produits, boutiques ou catégories…",
+                      "Buscar productos, tiendas o categorías…",
+                    )
+            }
             className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground sm:px-4 [&::-webkit-search-cancel-button]:appearance-none"
           />
           {q && (
@@ -255,7 +303,7 @@ export function AISearchBar({
                 setQ("");
                 inputRef.current?.focus();
               }}
-              aria-label="Clear search"
+              aria-label={t("Clear search", "Effacer la recherche", "Borrar búsqueda")}
               className="grid w-9 place-items-center text-muted-foreground hover:text-navy"
             >
               <X size={16} />
@@ -264,7 +312,15 @@ export function AISearchBar({
           <button
             type="button"
             onClick={startVoice}
-            aria-label={listening ? "Stop voice search" : "Search by voice"}
+            aria-label={
+              listening
+                ? t(
+                    "Stop voice search",
+                    "Arrêter la recherche vocale",
+                    "Detener la búsqueda por voz",
+                  )
+                : t("Search by voice", "Recherche vocale", "Buscar por voz")
+            }
             aria-pressed={listening}
             className={cn(
               "grid w-11 place-items-center border-l border-border text-navy hover:bg-muted",
@@ -276,36 +332,66 @@ export function AISearchBar({
           <button
             type="submit"
             className="flex items-center gap-2 bg-electric px-3 text-sm font-semibold text-electric-foreground hover:opacity-90 sm:px-5"
-            aria-label="Search"
+            aria-label={t("Search", "Rechercher", "Buscar")}
           >
-            <Search size={16} /> <span className="hidden sm:inline">Search</span>
+            <Search size={16} />{" "}
+            <span className="hidden lg:inline">{t("Search", "Rechercher", "Buscar")}</span>
           </button>
         </div>
       </form>
 
       {(listening || voiceError) && (
-        <p className={cn("mt-1 px-1 text-xs", voiceError ? "text-deal" : "text-electric")} role="status">
-          {voiceError ?? "Listening… speak now. Audio is never recorded or stored."}
+        <p
+          className={cn("mt-1 px-1 text-xs", voiceError ? "text-deal" : "text-electric")}
+          role="status"
+        >
+          {voiceError
+            ? errors[voiceError]
+            : t(
+                "Listening… speak now.",
+                "À l’écoute… parlez maintenant.",
+                "Escuchando… habla ahora.",
+              )}
         </p>
       )}
 
       {open && (
         <div
-          id="ai-search-suggestions"
+          id={suggestionsId}
+          role="group"
+          aria-label={t(
+            "Search suggestions",
+            "Suggestions de recherche",
+            "Sugerencias de búsqueda",
+          )}
           className="absolute left-0 right-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-border bg-white p-3 shadow-elevated"
         >
           {hasSmart && preview && (
             <p className="mb-2 rounded-md bg-muted px-3 py-2 text-xs text-navy">
-              Smart search:{" "}
+              {t("Detected filters", "Filtres détectés", "Filtros detectados")}
+              {" · "}
               <span className="font-semibold">
                 {[
-                  preview.query || "all products",
-                  preview.maxPrice !== undefined ? `under $${preview.maxPrice}` : null,
-                  preview.minPrice !== undefined ? `over $${preview.minPrice}` : null,
-                  demo && preview.freeShipping ? "free shipping" : null,
-                  preview.canadian ? "Canadian sellers" : null,
-                  demo && preview.rating ? `${preview.rating}+ stars` : null,
-                  preview.sale ? "on sale" : null,
+                  preview.query || t("all products", "tous les produits", "todos los productos"),
+                  preview.maxPrice !== undefined
+                    ? t("up to ", "jusqu’à ", "hasta ") +
+                      formatLocalizedCAD(preview.maxPrice, language)
+                    : null,
+                  preview.minPrice !== undefined
+                    ? t("from ", "à partir de ", "desde ") +
+                      formatLocalizedCAD(preview.minPrice, language)
+                    : null,
+                  demo && preview.freeShipping
+                    ? t("free shipping", "livraison gratuite", "envío gratis")
+                    : null,
+                  preview.canadian
+                    ? t("Canadian sellers", "vendeurs canadiens", "vendedores de Canadá")
+                    : null,
+                  preview.rating
+                    ? preview.rating.toLocaleString(localeFor(language)) +
+                      t("+ stars", "+ étoiles", "+ estrellas")
+                    : null,
+                  preview.sale ? t("on sale", "en promotion", "en oferta") : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -316,37 +402,69 @@ export function AISearchBar({
           {suggestions.length > 0 && (
             <div className="mb-2">
               {suggestions.filter((s) => s.kind === "category").length > 0 && (
-                <p className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Categories</p>
+                <p className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {t("Categories", "Catégories", "Categorías")}
+                </p>
               )}
               {suggestions
                 .filter((s) => s.kind === "category")
                 .map((s) => (
-                  <button key={s.id} type="button" onClick={() => go(s)} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted">
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => go(s)}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
+                  >
                     <Tag size={14} className="text-muted-foreground" /> {s.label}
                   </button>
                 ))}
 
               {suggestions.filter((s) => s.kind === "store").length > 0 && (
-                <p className="px-1 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Stores</p>
+                <p className="px-1 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {t("Stores", "Boutiques", "Tiendas")}
+                </p>
               )}
               {suggestions
                 .filter((s) => s.kind === "store")
                 .map((s) => (
-                  <button key={s.id} type="button" onClick={() => go(s)} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted">
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => go(s)}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
+                  >
                     <Store size={14} className="text-muted-foreground" /> {s.label}
                   </button>
                 ))}
 
               {suggestions.filter((s) => s.kind === "product").length > 0 && (
-                <p className="px-1 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Products</p>
+                <p className="px-1 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {t("Products", "Produits", "Productos")}
+                </p>
               )}
               {suggestions
                 .filter((s) => s.kind === "product")
                 .map((s) => (
-                  <button key={s.id} type="button" onClick={() => go(s)} className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted">
-                    {"image" in s && s.image && <img src={s.image} alt="" className="h-8 w-8 rounded object-cover" loading="lazy" />}
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => go(s)}
+                    className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
+                  >
+                    {"image" in s && s.image && (
+                      <img
+                        src={s.image}
+                        alt=""
+                        className="h-8 w-8 rounded object-cover"
+                        loading="lazy"
+                      />
+                    )}
                     <span className="line-clamp-1 flex-1">{s.label}</span>
-                    {"price" in s && <span className="text-xs font-semibold text-navy">${s.price}</span>}
+                    {"price" in s && (
+                      <span className="text-xs font-semibold text-navy">
+                        {formatLocalizedCAD(s.price, language)}
+                      </span>
+                    )}
                   </button>
                 ))}
             </div>
@@ -355,24 +473,42 @@ export function AISearchBar({
           {recent.length > 0 && (
             <div className="mb-2">
               <div className="flex items-center justify-between px-1 pb-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Recent</p>
-                <button type="button" onClick={() => setRecent(clearRecentSearches())} className="text-[11px] text-muted-foreground hover:text-deal">
-                  Clear
+                <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {t("Recent", "Recherches récentes", "Recientes")}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setRecent(clearRecentSearches())}
+                  className="text-[11px] text-muted-foreground hover:text-deal"
+                >
+                  {t("Clear", "Effacer", "Borrar")}
                 </button>
               </div>
               {recent.map((r) => (
-                <button key={r} type="button" onClick={() => void runSearch(r)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => void runSearch(r)}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+                >
                   <Clock size={14} className="text-muted-foreground" /> {r}
                 </button>
               ))}
             </div>
           )}
 
-          {!q && (
+          {demo && !q && (
             <div className="mb-2">
-              <p className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Trending</p>
+              <p className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                {t("Trending", "Tendances", "Tendencias")}
+              </p>
               {TRENDING_SEARCHES.map((t) => (
-                <button key={t} type="button" onClick={() => void runSearch(t)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => void runSearch(t)}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+                >
                   <TrendingUp size={14} className="text-muted-foreground" /> {t}
                 </button>
               ))}
@@ -388,13 +524,13 @@ export function AISearchBar({
                 onClick={() => setOpen(false)}
                 className="rounded-full border border-border px-2.5 py-1 text-xs text-navy hover:border-electric hover:text-electric"
               >
-                {chip.label}
+                {chipLabel(chip.label, language)}
               </Link>
             ))}
           </div>
 
           {!voiceSupported && (
-            <p className="mt-2 px-1 text-[11px] text-muted-foreground">Voice search not supported on this browser</p>
+            <p className="mt-2 px-1 text-[11px] text-muted-foreground">{voiceUnavailable}</p>
           )}
         </div>
       )}

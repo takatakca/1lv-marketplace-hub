@@ -103,6 +103,7 @@ await deleteByEmail(fakeSyntheticEmail);
 
 let takatakUserId = null;
 let fakeSyntheticUserId = null;
+let secondUserId = null;
 try {
   const { data: created, error: createError } =
     await admin.auth.admin.createUser({
@@ -211,6 +212,61 @@ try {
     true,
     "Refreshed granted TAKATAK session must remain authorized",
   );
+
+  // Exercise PostgREST with two independent Auth grants in this isolated stack.
+  // generateLink returns a token locally without sending email.
+  const secondMaster = crypto.randomUUID();
+  const secondEmail = "takatak." + secondMaster + "@auth.1lv.ca";
+  const second = await admin.auth.admin.createUser({
+    email: secondEmail,
+    email_confirm: true,
+    app_metadata: { auth_source: "takatak", takatak_person_id: secondMaster },
+    user_metadata: { display_name: "CI Second Customer" },
+  });
+  assert.equal(second.error, null, second.error?.message);
+  secondUserId = second.data.user.id;
+  const linkB = await admin.auth.admin.generateLink({ type: "magiclink", email: secondEmail });
+  assert.equal(linkB.error, null, linkB.error?.message);
+  const clientB = publicClient();
+  const authB = await clientB.auth.verifyOtp({
+    type: "magiclink", token_hash: linkB.data.properties.hashed_token,
+  });
+  assert.equal(authB.error, null, authB.error?.message);
+  assert.equal(authB.data.user.id, secondUserId);
+  const grantB = await admin.from("takatak_authorized_sessions").insert({
+    session_id: decodePayload(authB.data.session.access_token).session_id,
+    user_id: secondUserId,
+    takatak_person_id: secondMaster,
+  });
+  assert.equal(grantB.error, null, grantB.error?.message);
+  const owner = { _expected_user_id: takatakUserId };
+  const other = { _expected_user_id: secondUserId };
+  const saved = await magicClient.rpc("save_my_shipping_address", {
+    ...owner,
+    _address: {
+      first_name: "Fixture", last_name: "Client", address: "1 rue Test",
+      city: "Montréal", province: "QC", postal_code: "H2X 1Y4", country: "Canada",
+    },
+  });
+  assert.equal(saved.error, null, saved.error?.message);
+  assert.ok(saved.data);
+  const ownB = await clientB.rpc("list_my_shipping_addresses", other);
+  assert.equal(ownB.error, null, ownB.error?.message);
+  assert.deepEqual(ownB.data, []);
+  const wrongSession = await clientB.rpc("list_my_shipping_addresses", owner);
+  assert.equal(wrongSession.error?.code, "42501");
+  const wrongDelete = await clientB.rpc("delete_my_shipping_address", {
+    ...other, _address_id: saved.data,
+  });
+  assert.equal(wrongDelete.error, null, wrongDelete.error?.message);
+  assert.equal(wrongDelete.data, false);
+  const ownA = await magicClient.rpc("list_my_shipping_addresses", owner);
+  assert.equal(ownA.error, null, ownA.error?.message);
+  assert.deepEqual(ownA.data.map((row) => row.id), [saved.data]);
+  const cartB = await clientB.rpc("list_my_cart_with_revisions");
+  assert.equal(cartB.error, null, cartB.error?.message);
+  assert.deepEqual(cartB.data, []);
+  console.log("Two authorized local JWTs / private address book and cart: PASS");
 
   const { error: passwordSetError } =
     await admin.auth.admin.updateUserById(takatakUserId, { password });
@@ -325,8 +381,11 @@ try {
     "Revoked session must lose SECURITY DEFINER authorization immediately",
   );
 
+  const afterRevocation = await magicClient.rpc("list_my_shipping_addresses", owner);
+  assert.equal(afterRevocation.error?.code, "42501");
   console.log("TAKATAK local Auth / real JWT / RLS integration: PASS");
 } finally {
+  if (secondUserId) await admin.auth.admin.deleteUser(secondUserId);
   if (takatakUserId) {
     await admin.auth.admin.deleteUser(takatakUserId);
   }

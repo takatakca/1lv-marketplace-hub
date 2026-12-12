@@ -20,10 +20,17 @@ import {
   type CartChange,
   type CartItem,
 } from "@/lib/cart-model";
-import { changeGuestCart, readGuestCart, reconcileGuestCart } from "@/lib/guest-cart-storage";
+import {
+  changeGuestCart,
+  readGuestCart,
+  reconcileGuestCart,
+  reconcilePaidGuestCart,
+} from "@/lib/guest-cart-storage";
+import { getGuestPaymentContext } from "@/services/guest-payment";
 import {
   clearAccountCart,
   listAccountCartItems,
+  listPaidGuestCartLines,
   transferGuestCart,
   setAccountCartItem,
 } from "@/services/account-cart";
@@ -51,6 +58,7 @@ type CartContextValue = {
   subtotal: number;
   syncStatus: SyncStatus;
   retrySync: () => void;
+  refreshPaidCart: (orderId: string, orderNumber: string) => Promise<void>;
 };
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
@@ -99,22 +107,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
           serverItemsRef.current = [];
         } else {
           const next = applyCartChange(serverItemsRef.current, change);
-          const target = change.kind === "add"
-            ? change.item
-            : serverItemsRef.current.find((item) => item.lineId === change.lineId);
+          const target =
+            change.kind === "add"
+              ? change.item
+              : serverItemsRef.current.find((item) => item.lineId === change.lineId);
 
           if (target && isLiveProductId(target.productId)) {
-            const qty = change.kind === "remove"
-              ? 0
-              : next.find((item) => item.lineId === target.lineId)?.qty ?? 0;
+            const qty =
+              change.kind === "remove"
+                ? 0
+                : (next.find((item) => item.lineId === target.lineId)?.qty ?? 0);
             // Absolute quantities make retry safe if an HTTP response was lost.
             const savedQty = await setAccountCartItem(target, qty);
             if (generation !== generationRef.current) return;
-            serverItemsRef.current = savedQty === 0
-              ? next.filter((item) => item.lineId !== target.lineId)
-              : next.map((item) => item.lineId === target.lineId
-                ? { ...item, qty: savedQty }
-                : item);
+            serverItemsRef.current =
+              savedQty === 0
+                ? next.filter((item) => item.lineId !== target.lineId)
+                : next.map((item) =>
+                    item.lineId === target.lineId ? { ...item, qty: savedQty } : item,
+                  );
           } else {
             serverItemsRef.current = next;
           }
@@ -134,8 +145,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setSyncStatus("error");
     } finally {
       flushingRef.current = false;
-      if (generation === generationRef.current && readyRef.current &&
-          pendingRef.current.length > 0) {
+      if (
+        generation === generationRef.current &&
+        readyRef.current &&
+        pendingRef.current.length > 0
+      ) {
         void flushPending();
       }
     }
@@ -182,7 +196,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     void (async () => {
       try {
-        await reconcileGuestCart(userId, transferGuestCart, () => generation === generationRef.current);
+        await reconcileGuestCart(
+          userId,
+          transferGuestCart,
+          () => generation === generationRef.current,
+        );
         if (generation !== generationRef.current) return;
 
         const canonical = await listAccountCartItems();
@@ -202,29 +220,34 @@ export function CartProvider({ children }: { children: ReactNode }) {
     })();
   }, [authLoading, userId, retryToken, show, flushPending]);
 
-  const mutate = useCallback((change: CartChange) => {
-    if (authLoading) {
-      toast.info("Your cart is loading. Please try again in a moment.");
-      return;
-    }
-    const next = applyCartChange(itemsRef.current, change);
-    show(next);
+  const mutate = useCallback(
+    (change: CartChange) => {
+      if (authLoading) {
+        toast.info("Your cart is loading. Please try again in a moment.");
+        return;
+      }
+      const next = applyCartChange(itemsRef.current, change);
+      show(next);
 
-    if (!userId) {
-      const generation = generationRef.current;
-      void changeGuestCart(change).then((saved) => {
-        if (generation === generationRef.current) show(saved);
-      }).catch(() => {
-        if (generation === generationRef.current) {
-          toast.info("Guest cart changes are available in this tab only.");
-        }
-      });
-      return;
-    }
+      if (!userId) {
+        const generation = generationRef.current;
+        void changeGuestCart(change)
+          .then((saved) => {
+            if (generation === generationRef.current) show(saved);
+          })
+          .catch(() => {
+            if (generation === generationRef.current) {
+              toast.info("Guest cart changes are available in this tab only.");
+            }
+          });
+        return;
+      }
 
-    pendingRef.current.push(change);
-    if (readyRef.current) void flushPending();
-  }, [authLoading, userId, show, flushPending]);
+      pendingRef.current.push(change);
+      if (readyRef.current) void flushPending();
+    },
+    [authLoading, userId, show, flushPending],
+  );
 
   const add: CartContextValue["add"] = (product, qty = 1, variantInput, variantIdentity) => {
     const variant = normalizeCartVariant(variantInput);
@@ -237,9 +260,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         productId: product.id,
         slug: product.slug,
         title: product.title,
-        price: typeof variantIdentity?.price === "number" &&
-          Number.isFinite(variantIdentity.price)
-          ? variantIdentity.price : product.price,
+        price:
+          typeof variantIdentity?.price === "number" && Number.isFinite(variantIdentity.price)
+            ? variantIdentity.price
+            : product.price,
         image: variantIdentity?.image || product.images[0] || "",
         vendorSlug: product.vendorSlug,
         qty: cartQuantity(qty),
@@ -251,18 +275,71 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
   const remove = (lineId: string) => mutate({ kind: "remove", lineId });
-  const setQty = (lineId: string, qty: number) =>
-    mutate({ kind: "set", lineId, qty });
+  const setQty = (lineId: string, qty: number) => mutate({ kind: "set", lineId, qty });
   const clear = () => mutate({ kind: "clear" });
 
   const retrySync = useCallback(() => setRetryToken((n) => n + 1), []);
+
+  const refreshPaidCart = useCallback(
+    async (orderId: string, orderNumber: string) => {
+      if (authLoading || !readyRef.current || accountRef.current !== userId) return;
+      const generation = generationRef.current;
+      const isCurrent = () =>
+        generation === generationRef.current && accountRef.current === userId && readyRef.current;
+      try {
+        if (userId) {
+          // The webhook owns account reconciliation. Only refresh an idle cart
+          // and never overwrite edits that started while the request was pending.
+          if (flushingRef.current || pendingRef.current.length) return;
+          const before = serverItemsRef.current;
+          const canonical = await listAccountCartItems();
+          if (
+            !isCurrent() ||
+            before !== serverItemsRef.current ||
+            flushingRef.current ||
+            pendingRef.current.length
+          )
+            return;
+          serverItemsRef.current = canonical;
+          show(canonical);
+          return;
+        }
+        const context = getGuestPaymentContext(orderNumber);
+        if (!context || context.orderId !== orderId) return;
+        const lines = await listPaidGuestCartLines(orderId, orderNumber, context.checkoutKey);
+        const changed = await reconcilePaidGuestCart(lines, () => {
+          const current = getGuestPaymentContext(orderNumber);
+          return (
+            isCurrent() &&
+            current?.orderId === orderId &&
+            current.checkoutKey === context.checkoutKey
+          );
+        });
+        if (changed && isCurrent()) show(readGuestCart());
+      } catch {
+        // A missed refresh must not discard any intent or break the receipt.
+      }
+    },
+    [authLoading, userId, show],
+  );
   const count = items.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
 
   return (
-    <CartContext.Provider value={{
-      items, add, remove, setQty, clear, count, subtotal, syncStatus, retrySync,
-    }}>
+    <CartContext.Provider
+      value={{
+        items,
+        add,
+        remove,
+        setQty,
+        clear,
+        count,
+        subtotal,
+        syncStatus,
+        retrySync,
+        refreshPaidCart,
+      }}
+    >
       {children}
     </CartContext.Provider>
   );

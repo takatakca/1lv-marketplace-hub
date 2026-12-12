@@ -1,48 +1,74 @@
+import { useOneLvLanguage } from "@/hooks/use-1lv-language";
+import { languageText, formatLocalizedCAD } from "@/lib/marketplace-language";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, BadgePercent, Store, Truck, Zap } from "lucide-react";
-import { FREE_SHIPPING_THRESHOLD_CAD } from "@/lib/canada-commerce";
 import { usePublicMarketplaceSettings } from "@/hooks/use-marketplace-settings";
 
-const SAVINGS = [
-  {
-    label: "Free Canadian shipping",
-    detail: `Eligible orders $${FREE_SHIPPING_THRESHOLD_CAD}+`,
-    to: "/shipping" as const,
-    icon: Truck,
-  },
-  {
-    label: "Current deals",
-    detail: "Marked-down marketplace products",
-    to: "/deals" as const,
-    icon: Zap,
-  },
-  {
-    label: "Canadian sellers",
-    detail: "Shop local marketplace stores",
-    to: "/search" as const,
-    icon: Store,
-  },
-  {
-    label: "Savings center",
-    detail: "See current promotions",
-    to: "/coupons" as const,
-    icon: BadgePercent,
-  },
-];
-
 export function CouponStrip() {
+  const language = useOneLvLanguage();
+  const t = languageText(language);
   const { settings } = usePublicMarketplaceSettings();
-  const freeShippingThreshold =
-    settings?.free_shipping_threshold ?? FREE_SHIPPING_THRESHOLD_CAD;
+  const threshold = settings
+    ? formatLocalizedCAD(settings.free_shipping_threshold, language)
+    : null;
+  const savings = [
+    {
+      label: threshold
+        ? t("Free Canadian shipping", "Livraison gratuite au Canada", "Envío gratis en Canadá")
+        : t("Canadian shipping", "Livraison au Canada", "Envíos a Canadá"),
+      detail: threshold
+        ? t(
+            `Eligible orders from ${threshold}`,
+            `Commandes admissibles dès ${threshold}`,
+            `Pedidos elegibles desde ${threshold}`,
+          )
+        : t("See shipping terms", "Voir les conditions", "Ver condiciones"),
+      to: "/shipping" as const,
+      icon: Truck,
+    },
+    {
+      label: t("Current deals", "Offres du moment", "Ofertas actuales"),
+      detail: t(
+        "Marked-down marketplace products",
+        "Articles à prix réduit",
+        "Productos con descuento",
+      ),
+      to: "/deals" as const,
+      icon: Zap,
+    },
+    {
+      label: t("Canadian sellers", "Vendeurs canadiens", "Vendedores de Canadá"),
+      detail: t(
+        "Shop local marketplace stores",
+        "Découvrez les boutiques locales",
+        "Descubre tiendas locales",
+      ),
+      to: "/search" as const,
+      icon: Store,
+    },
+    {
+      label: t("Savings center", "Rabais et coupons", "Centro de descuentos"),
+      detail: t(
+        "See current promotions",
+        "Voir les promotions en cours",
+        "Ver promociones actuales",
+      ),
+      to: "/coupons" as const,
+      icon: BadgePercent,
+    },
+  ];
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-4" aria-label="Ways to save">
+    <section
+      className="mx-auto max-w-7xl px-4 py-4"
+      aria-label={t("Ways to save", "Comment économiser", "Formas de ahorrar")}
+    >
       <div className="scrollbar-hide flex gap-2 overflow-x-auto">
-        {SAVINGS.map((item) => {
+        {savings.map((item) => {
           const Icon = item.icon;
           return (
             <Link
-              key={item.label}
+              key={item.to}
               to={item.to}
               className="group flex min-w-[220px] items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 shadow-sm transition hover:-translate-y-0.5 hover:border-electric/40 hover:shadow-merch"
             >
@@ -51,11 +77,12 @@ export function CouponStrip() {
               </span>
               <div className="min-w-0 flex-1 text-xs">
                 <div className="font-bold text-navy">{item.label}</div>
-                <div className="text-[11px] text-muted-foreground">{item.label === "Free Canadian shipping"
-                  ? `Eligible orders ${freeShippingThreshold} CAD+`
-                  : item.detail}</div>
+                <div className="text-[11px] text-muted-foreground">{item.detail}</div>
               </div>
-              <ArrowRight size={14} className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-electric" />
+              <ArrowRight
+                size={14}
+                className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-electric"
+              />
             </Link>
           );
         })}

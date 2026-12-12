@@ -1831,6 +1831,20 @@ export type Database = {
         }
         Returns: Json
       }
+      create_marketplace_order_from_cart: Database["public"]["Functions"]["create_marketplace_order_locked"]
+      list_my_cart_with_revisions: {
+        Args: never
+        Returns: Json
+      }
+      list_paid_guest_cart_lines: {
+        Args: { _order_id: string; _order_number: string; _checkout_key: string }
+        Returns: {
+          product_id: string
+          variant_id: string | null
+          quantity: number
+          guest_revision: string
+        }[]
+      }
       create_marketplace_order_locked: {
         Args: {
           _billing_address: Json | null
