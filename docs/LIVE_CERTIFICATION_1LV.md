@@ -1,5 +1,13 @@
 # 1LV / DEMRICK — Certification LIVE
 
+## Reprise du 12 décembre 2026 — sonde de 17 h 32 (Montréal)
+
+La PR nº 13 reste hors brouillon. `main` reste à `1527406`. La [sonde publique](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47671544041/job/150827106681) reçoit HTTP 200 sur les deux chemins, avec du HTML sur la santé. Le DNS public renvoie `209.145.49.63`, l’adresse de VPS2 dans le registre. Cette correspondance ne résout pas l’identité de l’application derrière le proxy. Le contrôle d’accès a refusé la consultation des onglets Chrome. Aucune autre voie n’a été utilisée pour les consulter.
+
+La sonde GitHub est renforcée sans changement du runtime ni du visuel. Elle exige HTTP 200 direct, JSON, `Cache-Control: no-store`, état prêt et SHA exact. Elle distingue une copie HTML de la vitrine d’un autre HTML, sans publier le corps. Seule la sonde en lecture se lance sur cette branche. La fusion reste suspendue tant que la cible de l’auto-déploiement demeure non confirmée.
+
+La [dernière exécution MochaHost sur main](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/43641413570) a produit une archive. Les étapes SSH et de vérification en production ont été ignorées. Le [dernier drainage visible](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/49005576408/job/150732245416) a échoué avant l’appel faute de secret configuré. Aucun accès au projet source et aucun lancement de drainage dans cette reprise.
+
 ## Passe superviseur du 12 décembre 2026 — 14 h 30 (Montréal)
 
 La [PR nº 13](https://github.com/takatakca/1lv-marketplace-hub/pull/13) est prête pour revue et sans conflit. Les deux workflows et les trois tâches étaient verts à la révision `4e4e47e`. Cette passe actualise le suivi. Le code applicatif est inchangé. La branche `main` reste à `1527406`.

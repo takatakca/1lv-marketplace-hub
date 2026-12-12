@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-12 | Taktak | recovery/marketplace-consolidation-20261205 → PR #13 | LIVE blocked | Confirmed VPS2 DNS and hardened the read-only JSON and revision probe | Keep main unchanged until the exact auto-deploy target and its runtime prerequisites are verified
+
 - 2026-12-12 | Taktak | recovery/marketplace-consolidation-20261205 → PR #13 | ready for review, LIVE blocked | Verified CI and public HTML response. Coolify sign-in prevents confirming the exact auto-deploy target | Confirm the existing application and services before writing main. Follow the LIVE checklist
 
 - 2026-12-12 | Codex | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13 draft, LIVE blocked | Rechecked green CI, conflict-free candidate, and HTTP 200 HTML on the public health route | Follow the LIVE certification checklist. Matt controls source, target, approvals and production actions

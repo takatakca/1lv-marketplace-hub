@@ -33,29 +33,65 @@ jobs:
               https://api.github.com/repos/takatakca/1lv-marketplace-hub/git/ref/heads/main \
               | jq -r '.object.sha'
           )"
-          test "${#expected_main_sha}" -eq 40
-
-          root_status="$(curl --silent --show-error --location --max-time 25 \
-            --output /tmp/1lv-root.html --write-out '%{http_code}' \
-            https://1lv.ca/ || true)"
-          health_status="$(curl --silent --show-error --location --max-time 25 \
-            --output /tmp/1lv-health.json --write-out '%{http_code}' \
-            https://1lv.ca/api/public/health || true)"
-
-          echo "1lv.ca HTTP: $root_status"
-          echo "1lv.ca/api/public/health HTTP: $health_status"
-          if [ -s /tmp/1lv-health.json ]; then
-            jq . /tmp/1lv-health.json || cat /tmp/1lv-health.json
-          fi
-
-          test "$root_status" = "200"
-          test "$health_status" = "200"
-          jq -e '.ok == true' /tmp/1lv-health.json >/dev/null
-          jq -e '.runtime == "tanstack-start"' /tmp/1lv-health.json >/dev/null
-          jq -e '.database == "ready"' /tmp/1lv-health.json >/dev/null
-          actual_revision="$(jq -r '.revision // ""' /tmp/1lv-health.json)"
-          if [ "$actual_revision" != "$expected_main_sha" ]; then
-            echo "::error::Live release $actual_revision does not match current main $expected_main_sha."
+          if [[ ! "$expected_main_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not resolve the full current main SHA."
             exit 1
           fi
-          echo "PASS: public 1LV production is healthy and serves current main $expected_main_sha."
+
+          workdir="$(mktemp -d)"
+          trap 'rm -rf -- "$workdir"' EXIT
+          probe() {
+            curl --silent --show-error --proto '=https' --max-time 25 \
+              --header 'Cache-Control: no-cache' --header "Accept: $3" \
+              --output "$workdir/$1.body" \
+              --write-out '%{http_code}\n%{content_type}\n%header{cache-control}\n' \
+              "$2" >"$workdir/$1.meta"
+          }
+
+          probe root https://1lv.ca/ 'text/html'
+          probe health https://1lv.ca/api/public/health 'application/json'
+          mapfile -t root <"$workdir/root.meta"
+          mapfile -t health <"$workdir/health.meta"
+          printf '1lv.ca HTTP: %s\n' "${root[0]}"
+          printf '1lv.ca/api/public/health HTTP: %s\n' "${health[0]}"
+          if [[ "${root[0]}" != 200 || "${health[0]}" != 200 ]]; then
+            echo "::error::Expected direct HTTPS 200 on both canonical routes."
+            exit 1
+          fi
+
+          media_type="${health[1]%%;*}"
+          if [[ "${media_type,,}" != 'application/json' ]]; then
+            if [[ "${media_type,,}" == 'text/html' ]]; then
+              if cmp --silent "$workdir/root.body" "$workdir/health.body"; then
+                echo "::error::Health served the same HTML body as the storefront."
+              else
+                echo "::error::Health served HTML instead of JSON, with a body different from the storefront."
+              fi
+            else
+              echo "::error::Health did not advertise application/json."
+            fi
+            exit 1
+          fi
+
+          cache_control="${health[2]:-}"
+          if ! printf '%s\n' "$cache_control" | grep -Eiq '(^|[[:space:],])no-store([[:space:],]|$)'; then
+            echo "::error::Health must send Cache-Control: no-store."
+            exit 1
+          fi
+
+          if ! jq -e --slurp 'length == 1 and (.[0] | type == "object")' \
+            "$workdir/health.body" > /dev/null 2>&1; then
+            echo "::error::Health did not return a single valid JSON object."
+            exit 1
+          fi
+          if ! jq -e '.ok == true and .runtime == "tanstack-start" and .database == "ready"' \
+            "$workdir/health.body" > /dev/null; then
+            echo "::error::Health does not prove a ready TanStack runtime and database."
+            exit 1
+          fi
+          if ! jq -e --arg revision "$expected_main_sha" '.revision == $revision' \
+            "$workdir/health.body" > /dev/null; then
+            printf '::error::Health revision does not match current main %s.\n' "$expected_main_sha"
+            exit 1
+          fi
+          printf 'PASS: public 1LV production is healthy and serves current main %s.\n' "$expected_main_sha"
