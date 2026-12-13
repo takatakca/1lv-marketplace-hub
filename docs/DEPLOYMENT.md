@@ -1,5 +1,9 @@
 # 1LV.CA — DEPLOYMENT PLAYBOOK
 
+## 2026-12-12 — Search and runtime readiness
+
+Use the [Coolify checklist](LIVE_CERTIFICATION_1LV.md) for the deployment. The standard HTTPS port is required for the dedicated Supabase endpoint. The internal Node port remains a separate setting. Verify that the schema RPC returns the expected scalar text, without conversion.
+
 ## 2026-12-12 — Release revision and Coolify routing
 
 Follow the [Coolify routing and LIVE runbook](LIVE_CERTIFICATION_1LV.md). Ship REVISION next to server.cjs with the actual checkout SHA. For linked releases verify CURRENT and the linked archive. Point both routes at the Node service and verify the public JSON against the published SHA after authorized activation.

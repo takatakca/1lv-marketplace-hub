@@ -43,7 +43,7 @@ function toNumber(raw: string): number | undefined {
 
 /** Deterministic, offline shopping-intent parser. Never throws. */
 export function parseSearchIntent(input: string): SearchIntent {
-  const original = (input ?? "").toString().slice(0, 200);
+  const original = (input ?? "").toString().slice(0, 200).normalize("NFC");
   const text = original.toLowerCase().trim();
   const intent: SearchIntent = { query: original.trim() };
   if (!text) return intent;
@@ -115,9 +115,10 @@ export function parseSearchIntent(input: string): SearchIntent {
   if (/\bbest sell(er|ers|ing)\b|\bmost popular\b|\bpopular\b/.test(rest)) intent.sort = "sold";
   if (/\bnewest\b|\bnew arrivals?\b/.test(rest)) intent.sort = intent.sort ?? "relevance";
 
-  // Category detection from remaining words
+  // ASCII word boundaries would match "cat" in "catégorie" and "phone" in "téléphone".
+  const tokens = new Set(rest.match(/[\p{L}\p{M}\p{N}_]+/gu) ?? []);
   for (const [slug, words] of Object.entries(CATEGORY_HINTS)) {
-    if (words.some((w) => new RegExp(`\\b${w}\\b`).test(rest))) {
+    if (words.some((word) => tokens.has(word))) {
       intent.category = slug;
       break;
     }
@@ -129,10 +130,10 @@ export function parseSearchIntent(input: string): SearchIntent {
     if (text.includes(phrase)) keywordSource = keywordSource.replace(phrase, " ");
   }
   const keywords = keywordSource
-    .replace(/[^a-z0-9$+.\s-]/g, " ")
+    .replace(/[^\p{L}\p{M}\p{N}$+.\s-]/gu, " ")
     .split(/\s+/)
     .map((w) => w.replace(/^[-.]+|[-.]+$/g, ""))
-    .filter((w) => w.length > 1 && !NOISE_WORDS.has(w) && !/^\d+$/.test(w));
+    .filter((w) => (w.length > 1 || /^\p{L}$/u.test(w)) && !NOISE_WORDS.has(w) && !/^\d+$/.test(w));
 
   intent.query = keywords.join(" ").trim() || (intent.category ? "" : original.trim());
   return intent;

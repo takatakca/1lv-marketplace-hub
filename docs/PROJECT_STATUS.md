@@ -1,5 +1,9 @@
 # 1LV.CA — PROJECT STATUS
 
+## 2026-12-12 — Search and runtime readiness
+
+The PR now preserves accents in typed search terms and rejects incorrectly typed schema responses or a nonstandard database API port. See the [PR receipts](https://github.com/takatakca/1lv-marketplace-hub/pull/13) for verification against the candidate. No publication or new public probe during this change.
+
 ## 2026-12-12 — Release revision and Coolify routing
 
 PR #13 now checks both release files at startup. LIVE remains unverified. No public probe was repeated during this change. See the [release runbook](LIVE_CERTIFICATION_1LV.md) and the latest PR receipt for test results.

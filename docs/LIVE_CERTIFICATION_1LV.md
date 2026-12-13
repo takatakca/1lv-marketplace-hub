@@ -26,6 +26,12 @@ La PR nº 13 est prête pour revue. La procédure ci-dessous s’applique lors d
 
 Appliquer les étapes 5 à 8 de la liste détaillée pour les parcours authentifiés, l’isolation des marchands, les opérations financières autorisées, le reçu SMTP et les deux tâches planifiées. Consigner heure HNE, identifiant de déploiement, version, empreinte, résultats et liens de preuve sans valeurs sensibles. Si la santé, l’isolation ou les données divergent, arrêter la mise en service. Revenir par le canal autorisé à l’image et au routage précédents compatibles avec le schéma, rapprocher les écritures intervenues et vérifier l’origine puis la route publique contre le SHA restauré. Ne pas restaurer la base à l’aveugle. Un retour arrière réussi ne certifie pas la nouvelle version.
 
+### Complément du 12 décembre 2026 — Contrat de santé et recherche
+
+Le service de données attendu est `https://odoybkshqszucvoxzjyz.supabase.co` sur le port HTTPS standard. Vérifier séparément le port interne du service Node. La fonction `get_1lv_schema_version` doit renvoyer la chaîne exacte `20261212041500`. Une version numérique ou dans un tableau entraîne HTTP 503 et `database=mismatch`. Un port inattendu entraîne HTTP 503 et `database=unavailable` avant l’appel. La validation locale utilise des réponses simulées.
+
+Après publication autorisée, saisir « café moulu », « piñata azul » et « winter boots » dans la barre de recherche. Vérifier les accents dans le paramètre `q`, le filtre maximal de 25 pour « café moulu under $25 » et l’absence de catégorie animale pour « catalogue catégorie ». Conserver la preuve des filtres et du résultat sur catalogue réel sans données personnelles. La même saisie via une URL déjà construite ne suffit pas à vérifier le traitement du champ.
+
 ## Reprise du 12 décembre 2026 — sonde de 17 h 32 (Montréal)
 
 La PR nº 13 reste hors brouillon. `main` reste à `1527406`. La [sonde publique](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47671544041/job/150827106681) reçoit HTTP 200 sur les deux chemins, avec du HTML sur la santé. Le DNS public renvoie `209.145.49.63`, l’adresse de VPS2 dans le registre. Cette correspondance ne résout pas l’identité de l’application derrière le proxy. Le contrôle d’accès a refusé la consultation des onglets Chrome. Aucune autre voie n’a été utilisée pour les consulter.

@@ -16,7 +16,7 @@ function supabaseTargetConfigured() {
     const url = new URL(raw);
     return (
       url.protocol === "https:" &&
-      url.hostname === EXPECTED_SUPABASE_HOST &&
+      url.host === EXPECTED_SUPABASE_HOST &&
       !url.username &&
       !url.password &&
       (url.pathname === "/" || url.pathname === "") &&
@@ -82,18 +82,13 @@ async function checkDatabaseSchema(): Promise<{
       return { status: "unavailable" };
     }
 
-    const version = typeof data === "string" ? data : String(data ?? "");
-    if (version !== EXPECTED_SCHEMA_VERSION) {
-      console.error(
-        "[1lv.ca] Database schema mismatch:",
-        version || "missing",
-        "expected",
-        EXPECTED_SCHEMA_VERSION,
-      );
-      return { status: "mismatch", version };
+    // The RPC returns scalar SQL text. Coercion would also accept a number or a row array.
+    if (data !== EXPECTED_SCHEMA_VERSION) {
+      console.error("[1lv.ca] Database schema mismatch. Expected", EXPECTED_SCHEMA_VERSION);
+      return { status: "mismatch" };
     }
 
-    return { status: "ready", version };
+    return { status: "ready", version: data };
   } catch (error) {
     console.error("[1lv.ca] Database health check exception:", error);
     return { status: "unavailable" };

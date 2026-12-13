@@ -1,5 +1,9 @@
 # 1LV.CA — TASK QUEUE
 
+## 2026-12-12 — Search and runtime readiness
+
+After an authorized publication, verify typed searches from the search bar in French, English and Spanish, including accents and price filters. Verify the dedicated database origin, scalar schema marker, merchant isolation and the remaining [LIVE checks](LIVE_CERTIFICATION_1LV.md).
+
 ## 2026-12-12 — Release revision and Coolify routing
 
 After the target and the data services are confirmed, follow the [release runbook](LIVE_CERTIFICATION_1LV.md). Match the active process to the artifact and published main commit, then certify tenant isolation, transactions, receipts, maintenance and rollback.

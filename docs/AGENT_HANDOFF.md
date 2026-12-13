@@ -1,5 +1,9 @@
 # 1LV.CA — AGENT HANDOFF
 
+## 2026-12-12 — Search and runtime readiness
+
+PR #13 now tests accented searches from the intent parser through the URL schema, plus the health handler against simulated database replies. See the latest PR receipt for exact CI and local results. Keep the [Coolify routing and data requirements](LIVE_CERTIFICATION_1LV.md) in place.
+
 ## 2026-12-12 — Release revision and Coolify routing
 
 PR #13 is ready for review. Resume from the [Coolify routing and release checks](LIVE_CERTIFICATION_1LV.md). Preserve the deployed archive marker. Follow the latest PR receipt for the tested SHA and logs.

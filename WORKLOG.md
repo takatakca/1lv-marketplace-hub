@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-12 | Taktak | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13, LIVE blocked | Preserve accented search terms and require the exact schema response and API origin, 12 search and 13 health cases passed | Read the PR receipt before any authorized activation
+
 - 2026-12-12 | Taktak | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13, LIVE blocked | Prioritize deployment markers over stale environment values and reject conflicting releases, 22 startup tests passed | Verify PR results, confirm the Coolify target and follow the LIVE runbook
 
 - 2026-12-12 | Taktak | recovery/marketplace-consolidation-20261205 → PR #13 | LIVE blocked | Confirmed VPS2 DNS and hardened the read-only JSON and revision probe | Keep main unchanged until the exact auto-deploy target and its runtime prerequisites are verified
