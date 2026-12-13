@@ -59,7 +59,8 @@ try {
       return lines.length === 1 && lines[0].qty === expected.qty &&
         lines[0].guestRevision === expected.guestRevision;
     }, latest, { timeout: 5000 })));
-    assert.deepEqual(await read(), [latest]);
+    // JSON storage omits optional properties such as cartRevision: undefined.
+    assert.deepEqual(await read(), JSON.parse(JSON.stringify([latest])));
   }
 
   await first.evaluate((item) => localStorage.setItem("1lvca:cart:v1", JSON.stringify([item])), item);
