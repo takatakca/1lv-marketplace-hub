@@ -4,7 +4,7 @@
 
 After an authorized publication, verify typed searches from the search bar in French, English and Spanish, including accents and price filters. Verify the dedicated database origin, scalar schema marker, merchant isolation and the remaining [LIVE checks](LIVE_CERTIFICATION_1LV.md).
 
-Keep the 21 local journeys green before and after pruning. Repeat the searches against the real catalogue only after an authorized deployment.
+Keep the 21 local journeys green before and after pruning. Repeat the searches against the real catalogue only after an authorized deployment. Check the guest cart in two tabs during authorized acceptance and confirm both views converge without replaying a write.
 
 ## 2026-12-12 — Release revision and Coolify routing
 

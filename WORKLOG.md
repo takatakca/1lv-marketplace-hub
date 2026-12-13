@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-12 | Taktak | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13, LIVE blocked | Verify concurrent guest additions at write time and in both tabs | See PR results before any activation
+
 - 2026-12-12 | Taktak | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13, LIVE blocked | Check HTML, search redirects and private page caching on both dependency sets | Verify CI and keep routing and publication gates in place
 
 - 2026-12-12 | Taktak | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13, LIVE blocked | Preserve accented search terms and require the exact schema response and API origin, 12 search and 13 health cases passed | Read the PR receipt before any authorized activation

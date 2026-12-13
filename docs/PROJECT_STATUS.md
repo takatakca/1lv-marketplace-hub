@@ -4,7 +4,7 @@
 
 The PR now preserves accents in typed search terms and rejects incorrectly typed schema responses or a nonstandard database API port. See the [PR receipts](https://github.com/takatakca/1lv-marketplace-hub/pull/13) for verification against the candidate. No publication or new public probe during this change.
 
-PR #13 adds checks on both dependency sets for 21 HTML routes and three filtered searches. Results are local to the test environment.
+PR #13 adds checks on both dependency sets for 21 HTML routes and three filtered searches. Results are local to the test environment. The isolated guest cart test distinguishes a lost write from a delayed view in the other tab.
 
 ## 2026-12-12 — Release revision and Coolify routing
 

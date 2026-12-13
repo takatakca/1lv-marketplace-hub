@@ -4,7 +4,7 @@
 
 PR #13 now tests accented searches from the intent parser through the URL schema, plus the health handler against simulated database replies. See the latest PR receipt for exact CI and local results. Keep the [Coolify routing and data requirements](LIVE_CERTIFICATION_1LV.md) in place.
 
-The 21 HTML journeys and three multilingual searches now run against the same local CI server before and after pruning. See the latest PR receipt before any authorized publication.
+The 21 HTML journeys and three multilingual searches now run against the same local CI server before and after pruning. See the latest PR receipt before any authorized publication. The guest cart browser test checks both mutation results and both views across eight simultaneous pairs. No write is retried.
 
 ## 2026-12-12 — Release revision and Coolify routing
 
