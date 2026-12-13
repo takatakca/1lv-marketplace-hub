@@ -4,6 +4,8 @@
 
 Use the [Coolify checklist](LIVE_CERTIFICATION_1LV.md) for the deployment. The standard HTTPS port is required for the dedicated Supabase endpoint. The internal Node port remains a separate setting. Verify that the schema RPC returns the expected scalar text, without conversion.
 
+Use Node 22 with the compiled server on loopback and its port in PORT. Run `node scripts/runtime-journeys-tests.mjs` before and after pruning dependencies. The test never follows an external redirect.
+
 ## 2026-12-12 — Release revision and Coolify routing
 
 Follow the [Coolify routing and LIVE runbook](LIVE_CERTIFICATION_1LV.md). Ship REVISION next to server.cjs with the actual checkout SHA. For linked releases verify CURRENT and the linked archive. Point both routes at the Node service and verify the public JSON against the published SHA after authorized activation.

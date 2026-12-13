@@ -4,6 +4,8 @@
 
 After an authorized publication, verify typed searches from the search bar in French, English and Spanish, including accents and price filters. Verify the dedicated database origin, scalar schema marker, merchant isolation and the remaining [LIVE checks](LIVE_CERTIFICATION_1LV.md).
 
+Keep the 21 local journeys green before and after pruning. Repeat the searches against the real catalogue only after an authorized deployment.
+
 ## 2026-12-12 — Release revision and Coolify routing
 
 After the target and the data services are confirmed, follow the [release runbook](LIVE_CERTIFICATION_1LV.md). Match the active process to the artifact and published main commit, then certify tenant isolation, transactions, receipts, maintenance and rollback.

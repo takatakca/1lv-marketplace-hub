@@ -164,10 +164,7 @@ jobs:
                   payload.revision !== process.env.GITHUB_SHA
                 ) process.exit(1);
               ' "$HEALTH"
-              for route in / /search /categories /deals /trending /new-arrivals /cart /login /signup /vendor-pricing /help /privacy /terms /returns /shipping; do
-                echo "Smoke testing public route: $route"
-                curl --fail --silent --show-error --max-time 5 "http://127.0.0.1:$PORT$route" > /dev/null
-              done
+              node scripts/runtime-journeys-tests.mjs
 
               PRIVATE_HEADERS="$(curl --silent --show-error --max-time 5 --dump-header - --output /dev/null "http://127.0.0.1:$PORT/login" | tr -d '\r')"
               printf '%s\n' "$PRIVATE_HEADERS" | grep -qi '^Cache-Control: no-store' || {
@@ -288,10 +285,7 @@ jobs:
                 ) process.exit(1);
               ' "$HEALTH"
 
-              for route in / /search /login /vendor-pricing; do
-                echo "Pruned-runtime route check: $route"
-                curl --fail --silent --show-error --max-time 5 "http://127.0.0.1:$PORT$route" > /dev/null
-              done
+              node scripts/runtime-journeys-tests.mjs
 
               exit 0
             fi

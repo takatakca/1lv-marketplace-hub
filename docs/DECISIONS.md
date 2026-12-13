@@ -4,6 +4,8 @@
 
 Search intent normalizes composed and decomposed accents to NFC and matches category hints as complete Unicode words. The schema RPC returns SQL text. Only the exact expected string from the dedicated HTTPS origin can establish database readiness. A numeric or wrapped marker cannot establish readiness.
 
+The local route gate checks HTML, cache policy on private pages, and the search redirect with its filters. A redirect or plain text with a successful curl exit previously passed.
+
 ## 2026-12-12 — Release revision and Coolify routing
 
 Resolve the distribution directory once at startup. File markers override inherited release variables. Require agreement with the linked release directory and fail health on invalid or conflicting evidence. Keep the environment fallback for standalone builds without markers. See [release checks](LIVE_CERTIFICATION_1LV.md).
