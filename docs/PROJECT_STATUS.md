@@ -1,5 +1,9 @@
 # 1LV.CA — PROJECT STATUS
 
+## 2026-12-12 — Release revision and Coolify routing
+
+PR #13 now checks both release files at startup. LIVE remains unverified. No public probe was repeated during this change. See the [release runbook](LIVE_CERTIFICATION_1LV.md) and the latest PR receipt for test results.
+
 ## 2026-12-12 — LIVE certification recheck
 
 The latest recheck and production gates are in the [LIVE certification checklist](LIVE_CERTIFICATION_1LV.md). PR #13 remains conflict-free. The public health URL still returns HTML, so production is not certified.

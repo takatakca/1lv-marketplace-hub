@@ -1,5 +1,9 @@
 # 1LV.CA — TASK QUEUE
 
+## 2026-12-12 — Release revision and Coolify routing
+
+After the target and the data services are confirmed, follow the [release runbook](LIVE_CERTIFICATION_1LV.md). Match the active process to the artifact and published main commit, then certify tenant isolation, transactions, receipts, maintenance and rollback.
+
 ## 2026-12-12 — LIVE certification recheck
 
 Complete only the remaining authorized actions in the [LIVE certification checklist](LIVE_CERTIFICATION_1LV.md). Source access and the approved target are the next operator dependencies.

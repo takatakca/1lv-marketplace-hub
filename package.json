@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "check:architecture": "node scripts/check-architecture.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs && node scripts/release-revision-tests.mjs",
     "qa:request-origin": "node scripts/request-origin-tests.mjs",
     "qa:csv-parser": "node scripts/csv-parser-tests.mjs"
   },

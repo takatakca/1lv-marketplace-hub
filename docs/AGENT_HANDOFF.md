@@ -1,5 +1,9 @@
 # 1LV.CA — AGENT HANDOFF
 
+## 2026-12-12 — Release revision and Coolify routing
+
+PR #13 is ready for review. Resume from the [Coolify routing and release checks](LIVE_CERTIFICATION_1LV.md). Preserve the deployed archive marker. Follow the latest PR receipt for the tested SHA and logs.
+
 ## 2026-12-12 — LIVE certification recheck
 
 Resume with the [LIVE certification checklist](LIVE_CERTIFICATION_1LV.md). PR #13 is still a draft. The public probe confirms that JSON readiness is missing. No runtime source fix was required for this CI recheck.

@@ -1,5 +1,31 @@
 # 1LV / DEMRICK — Certification LIVE
 
+## 12 décembre 2026 — Routage Coolify et certification de la version
+
+La PR nº 13 est prête pour revue. La procédure ci-dessous s’applique lors d’une publication autorisée. Cette passe ne comprend ni fusion, ni publication, ni contrôle du site public. Les relevés antérieurs sont historiques.
+
+### 1. Identifier l’application avant toute écriture sur main
+
+- Le registre indique VPS2, `209.145.49.63` et un déploiement automatique depuis `main`. Relever dans la console autorisée le projet, l’environnement de production, l’identifiant de l’application, le domaine exact `https://1lv.ca`, le dépôt `takatakca/1lv-marketplace-hub`, la branche et le mode de déclenchement. Arrêter si deux services revendiquent la même route ou si une correspondance manque. Le DNS seul ne désigne pas l’application.
+- Relever la version active, son empreinte d’image ou d’archive et le routage précédent. Garder la copie MochaHost `1lv_node` pour le retour arrière. Ne pas lancer le workflow historique de déploiement pour activer Coolify.
+- Identifier Auth, API/RPC, stockage et PostgreSQL. Vérifier la restauration isolée, les rôles et l’historique des migrations selon la liste détaillée plus bas. Le code attend le projet dédié et le marqueur `20261212041500`. Un hôte PostgreSQL seul ne satisfait pas ces contrôles. Réserver l’accès à la source et la configuration du secret de drainage au propriétaire.
+
+### 2. Préparer et identifier l’artefact
+
+- Pour une construction depuis les sources, reproduire la CI avec Node 22, `npm ci`, `npm run check:architecture`, `npm run build`, `npx tsc --noEmit` et `npm prune --omit=dev`. Confirmer `dist/client/index.html`, `dist/server/server.js`, `server.cjs` et les dépendances d’exécution. Pour une archive, vérifier son empreinte avant extraction.
+- Conserver `REVISION` à côté de `server.cjs`. Depuis les sources, faire produire ce fichier au moment de la construction à partir du SHA Git complet **réellement extrait**. Avec un dépôt Git disponible dans la construction, utiliser `git rev-parse --verify HEAD > REVISION` après vérification de la référence. Sans métadonnées Git, utiliser le SHA vérifié fourni par le système de construction. Ne jamais copier la valeur attendue depuis la sonde pour faire passer le contrôle.
+- Le processus lit les marqueurs au démarrage. `CURRENT`, `REVISION` et, en cas de lien vers `releases/<sha>/dist`, le `REVISION` de cette version doivent concorder lorsqu’ils existent. Le répertoire versionné requiert une preuve par fichier et le même SHA. Un fichier illisible, vide, invalide ou contradictoire invalide la révision et entraîne une santé 503. Une variable `RELEASE_REVISION` héritée ne remplace aucun de ces fichiers. En démarrage simple sans fichier, la variable reste compatible, mais ne suffit pas à établir la provenance de l’artefact pour la certification.
+
+### 3. Contrôler l’origine et la route publique après activation autorisée
+
+- Démarrer `node server.cjs` avec le port interne effectif de l’application (`PORT`, 3000 par défaut). Vérifier l’écoute sur l’interface du conteneur, la correspondance entre port et service du proxy, et l’origine `https://1lv.ca`. Acheminer `/` et `/api/public/health` au même serveur Node en conservant chemin et requête. Exclure la santé du cache, des réécritures vers `index.html` et des redirections.
+- Depuis le conteneur autorisé, vérifier `curl -fsS -i "http://127.0.0.1:${PORT:-3000}/api/public/health"` sans publier de données privées. Comparer la réponse au contrôle public. HTML dès l’origine indique un problème de cible ou d’entrée serveur. JSON à l’origine et HTML en public oriente vers le proxy ou le cache. En cas de 503, contrôler les marqueurs, la configuration puis le schéma. En cas de SHA divergent, suspendre la certification.
+- Lancer explicitement [la sonde de production](../.github/workflows/production-live-health.yml) depuis la version publiée. Un push sur `main` seul ne lance pas cette sonde. Confirmer TLS valide, HTTP 200 direct sur les deux routes, un objet JSON unique pour la santé, `Content-Type: application/json`, `Cache-Control: no-store`, `ok=true`, `runtime=tanstack-start`, `database=ready`. Comparer les 40 caractères de `revision` au SHA de l’artefact publié et à celui de `main` avant et après le contrôle. Refaire la preuve si la branche a avancé. Refuser `skipped`.
+
+### 4. Accepter ou revenir en arrière
+
+Appliquer les étapes 5 à 8 de la liste détaillée pour les parcours authentifiés, l’isolation des marchands, les opérations financières autorisées, le reçu SMTP et les deux tâches planifiées. Consigner heure HNE, identifiant de déploiement, version, empreinte, résultats et liens de preuve sans valeurs sensibles. Si la santé, l’isolation ou les données divergent, arrêter la mise en service. Revenir par le canal autorisé à l’image et au routage précédents compatibles avec le schéma, rapprocher les écritures intervenues et vérifier l’origine puis la route publique contre le SHA restauré. Ne pas restaurer la base à l’aveugle. Un retour arrière réussi ne certifie pas la nouvelle version.
+
 ## Reprise du 12 décembre 2026 — sonde de 17 h 32 (Montréal)
 
 La PR nº 13 reste hors brouillon. `main` reste à `1527406`. La [sonde publique](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/47671544041/job/150827106681) reçoit HTTP 200 sur les deux chemins, avec du HTML sur la santé. Le DNS public renvoie `209.145.49.63`, l’adresse de VPS2 dans le registre. Cette correspondance ne résout pas l’identité de l’application derrière le proxy. Le contrôle d’accès a refusé la consultation des onglets Chrome. Aucune autre voie n’a été utilisée pour les consulter.

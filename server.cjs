@@ -4,28 +4,61 @@ const path = require("path");
 const { Readable, Transform } = require("stream");
 const { URL, pathToFileURL } = require("url");
 
-const CLIENT_DIR = path.join(__dirname, "dist", "client");
-const SERVER_ENTRY = path.join(__dirname, "dist", "server", "server.js");
+// Resolve once so a later switch of the deployment symlink cannot change
+// the bundle between reading its revision and the first lazy import.
+const DIST_PATH = path.join(__dirname, "dist");
+const DIST_DIR = fs.existsSync(DIST_PATH) ? fs.realpathSync(DIST_PATH) : DIST_PATH;
+const CLIENT_DIR = path.join(DIST_DIR, "client");
+const SERVER_ENTRY = path.join(DIST_DIR, "server", "server.js");
 const CURRENT_RELEASE_FILE = path.join(__dirname, "CURRENT");
+const ARCHIVE_REVISION_FILE = path.join(__dirname, "REVISION");
 
 const MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024;
 const REQUEST_BODY_TOO_LARGE_CODE = "ERR_1LV_REQUEST_BODY_TOO_LARGE";
 const INVALID_CONTENT_LENGTH_CODE = "ERR_1LV_INVALID_CONTENT_LENGTH";
 
-// Production deploys atomically update CURRENT before asking Passenger to
-// restart. Export that exact release SHA into the TanStack runtime so the
-// public health endpoint can prove the newly activated process is running.
-if (!process.env.RELEASE_REVISION && fs.existsSync(CURRENT_RELEASE_FILE)) {
-  try {
-    const revision = fs.readFileSync(CURRENT_RELEASE_FILE, "utf8").trim();
-    if (/^[0-9a-f]{40}$/i.test(revision)) {
-      process.env.RELEASE_REVISION = revision.toLowerCase();
-    } else if (revision) {
-      console.error("[1lv.ca] CURRENT contains an invalid release revision.");
-    }
-  } catch (error) {
-    console.error("[1lv.ca] Could not read CURRENT release revision:", error);
+const FULL_SHA = /^[0-9a-f]{40}$/i;
+
+function readMarker(file) {
+  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return null;
+  if (!stat.isFile()) throw new Error("Expected a regular release marker");
+  const value = fs.readFileSync(file, "utf8").trim();
+  if (!FULL_SHA.test(value)) throw new Error("Invalid release marker");
+  return value.toLowerCase();
+}
+
+function resolveReleaseRevision() {
+  const markers = [readMarker(CURRENT_RELEASE_FILE), readMarker(ARCHIVE_REVISION_FILE)];
+  const release = path.dirname(DIST_DIR);
+  const linked = path.dirname(release) === path.join(__dirname, "releases");
+  if (linked) markers.push(readMarker(path.join(release, "REVISION")));
+
+  const revisions = new Set(markers.filter((value) => value !== null));
+  if (!linked && revisions.size === 0) {
+    // Standalone builds and CI may supply only the runtime variable.
+    const value = process.env.RELEASE_REVISION?.trim() || "";
+    return FULL_SHA.test(value) ? value : null;
   }
+  if (revisions.size !== 1) return null;
+  const [revision] = revisions;
+  if (linked && revision !== path.basename(release).toLowerCase()) return null;
+  return revision;
+}
+
+// A broken, unreadable or conflicting marker must never expose an inherited
+// SHA. The health handler reports 503 with revision:null until a clean start.
+let revision;
+try {
+  revision = resolveReleaseRevision();
+} catch {
+  revision = null;
+}
+if (revision) {
+  process.env.RELEASE_REVISION = revision.toLowerCase();
+} else {
+  delete process.env.RELEASE_REVISION;
+  console.error("[1lv.ca] Release revision missing, invalid or inconsistent.");
 }
 
 const MIME = {

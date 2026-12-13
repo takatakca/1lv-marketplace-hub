@@ -1,5 +1,9 @@
 # 1LV.CA — ARCHITECTURE DECISIONS
 
+## 2026-12-12 — Release revision and Coolify routing
+
+Resolve the distribution directory once at startup. File markers override inherited release variables. Require agreement with the linked release directory and fail health on invalid or conflicting evidence. Keep the environment fallback for standalone builds without markers. See [release checks](LIVE_CERTIFICATION_1LV.md).
+
 ## 2026-12-12 — LIVE certification recheck
 
 Do not equate a Coolify PostgreSQL endpoint with the current dedicated Supabase Auth, API and storage contract. The current host guards remain in effect while Matt confirms the target. See the [LIVE certification checklist](LIVE_CERTIFICATION_1LV.md).
