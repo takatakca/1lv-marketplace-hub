@@ -18,8 +18,21 @@ type AccountCartRow = {
   max_quantity: number;
 };
 
-export async function listAccountCartItems(): Promise<CartItem[]> {
-  const { data, error } = await supabase.rpc("list_my_cart_with_revisions");
+async function accountAuthorization(accountId: string): Promise<string> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  if (!data.session || data.session.user.id !== accountId) {
+    throw new Error("The signed-in account changed before the cart operation.");
+  }
+  // Pin the request to the checked identity, even if the client session
+  // changes before the RPC is dispatched.
+  return "Bearer " + data.session.access_token;
+}
+
+export async function listAccountCartItems(accountId: string): Promise<CartItem[]> {
+  const authorization = await accountAuthorization(accountId);
+  const { data, error } = await supabase.rpc("list_my_cart_with_revisions")
+    .setHeader("Authorization", authorization);
   if (error) throw error;
   return ((data ?? []) as unknown as AccountCartRow[])
     .filter(
@@ -69,11 +82,7 @@ export async function listPaidGuestCartLines(
 }
 
 export async function transferGuestCart(attempt: GuestMergeAttempt): Promise<void> {
-  const { data, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  if (!data.session || data.session.user.id !== attempt.accountId) {
-    throw new Error("The signed-in account changed before the cart transfer.");
-  }
+  const authorization = await accountAuthorization(attempt.accountId);
   const { error } = await supabase
     .rpc(
       "merge_guest_cart" as never,
@@ -82,15 +91,17 @@ export async function transferGuestCart(attempt: GuestMergeAttempt): Promise<voi
         _merge_key: attempt.mergeId,
       } as never,
     )
-    .setHeader("Authorization", "Bearer " + data.session.access_token);
+    .setHeader("Authorization", authorization);
   if (error) throw error;
 }
 
 export async function setAccountCartItem(
+  accountId: string,
   item: Pick<CartItem, "productId" | "variantId">,
   quantity: number,
 ): Promise<number> {
-  if (!isLiveProductId(item.productId)) return quantity;
+  if (!isLiveProductId(item.productId)) throw new Error("Invalid live cart product.");
+  const authorization = await accountAuthorization(accountId);
   const { data, error } = await supabase.rpc(
     "set_my_cart_item" as never,
     {
@@ -98,13 +109,19 @@ export async function setAccountCartItem(
       _variant_id: item.variantId ?? null,
       _quantity: quantity,
     } as never,
-  );
+  ).setHeader("Authorization", authorization);
   if (error) throw error;
   const result = data as unknown as { quantity?: number } | null;
-  return Number(result?.quantity ?? quantity);
+  const saved = result?.quantity;
+  if (typeof saved !== "number" || !Number.isInteger(saved) || saved < 0 || saved > 99) {
+    throw new Error("Cart write did not confirm a valid quantity.");
+  }
+  return saved;
 }
 
-export async function clearAccountCart(): Promise<void> {
-  const { error } = await supabase.rpc("clear_my_cart" as never);
+export async function clearAccountCart(accountId: string): Promise<void> {
+  const authorization = await accountAuthorization(accountId);
+  const { error } = await supabase.rpc("clear_my_cart" as never)
+    .setHeader("Authorization", authorization);
   if (error) throw error;
 }

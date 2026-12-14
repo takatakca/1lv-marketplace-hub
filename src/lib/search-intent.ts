@@ -37,7 +37,7 @@ const NOISE_WORDS = new Set([
 ]);
 
 function toNumber(raw: string): number | undefined {
-  const n = Number(raw.replace(/[$,]/g, ""));
+  const n = Number(raw.replace(/[$\s]/g, "").replace(",", "."));
   return Number.isFinite(n) ? n : undefined;
 }
 
@@ -51,8 +51,8 @@ export function parseSearchIntent(input: string): SearchIntent {
   let rest = text;
 
   // Price ranges: "between 20 and 50", "$20-$50"
-  const between = rest.match(/between\s*\$?(\d+(?:\.\d+)?)\s*(?:and|-|to)\s*\$?(\d+(?:\.\d+)?)/);
-  const dashRange = rest.match(/\$(\d+(?:\.\d+)?)\s*-\s*\$?(\d+(?:\.\d+)?)/);
+  const between = rest.match(/(?<![\p{L}\p{M}\p{N}_])(?:between|entre)\s+\$?\s*(\d+(?:[.,]\d{1,2})?)\s*\$?\s*(?:and|et|y|to|à|a|-)\s*\$?\s*(\d+(?:[.,]\d{1,2})?)(?![\p{L}\p{M}\p{N}_.,])\s*\$?/u);
+  const dashRange = rest.match(/\$\s*(\d+(?:[.,]\d{1,2})?)\s*-\s*\$?\s*(\d+(?:[.,]\d{1,2})?)(?![\p{L}\p{M}\p{N}_.,])\s*\$?/u);
   const range = between ?? dashRange;
   if (range) {
     const a = toNumber(range[1]);
@@ -65,14 +65,14 @@ export function parseSearchIntent(input: string): SearchIntent {
   }
 
   if (intent.maxPrice === undefined) {
-    const max = rest.match(/(?:under|below|less than|cheaper than|up to|max|maximum of)\s*\$?(\d+(?:\.\d+)?)/);
+    const max = rest.match(/(?<![\p{L}\p{M}\p{N}_])(?:under|below|less than|cheaper than|up to|max(?:imum of)?|moins de|sous|au plus|jusqu['’]à|hasta|menos de|por debajo de|máximo(?: de)?)\s*\$?\s*(\d+(?:[.,]\d{1,2})?)(?![\p{L}\p{M}\p{N}_.,])\s*\$?/u);
     if (max) {
       intent.maxPrice = toNumber(max[1]);
       rest = rest.replace(max[0], " ");
     }
   }
   if (intent.minPrice === undefined) {
-    const min = rest.match(/(?:over|above|more than|at least|min|minimum of)\s*\$?(\d+(?:\.\d+)?)/);
+    const min = rest.match(/(?<![\p{L}\p{M}\p{N}_])(?:over|above|more than|at least|min(?:imum of)?|plus de|au moins|à partir de|más de|al menos|desde|mínimo(?: de)?)\s*\$?\s*(\d+(?:[.,]\d{1,2})?)(?![\p{L}\p{M}\p{N}_.,])\s*\$?/u);
     if (min) {
       intent.minPrice = toNumber(min[1]);
       rest = rest.replace(min[0], " ");
@@ -133,9 +133,12 @@ export function parseSearchIntent(input: string): SearchIntent {
     .replace(/[^\p{L}\p{M}\p{N}$+.\s-]/gu, " ")
     .split(/\s+/)
     .map((w) => w.replace(/^[-.]+|[-.]+$/g, ""))
-    .filter((w) => (w.length > 1 || /^\p{L}$/u.test(w)) && !NOISE_WORDS.has(w) && !/^\d+$/.test(w));
+    .filter((w) => (w.length > 1 || /^[\p{L}\p{N}]$/u.test(w)) && !NOISE_WORDS.has(w));
 
-  intent.query = keywords.join(" ").trim() || (intent.category ? "" : original.trim());
+  const hasFilters = intent.category || intent.minPrice !== undefined ||
+    intent.maxPrice !== undefined || intent.freeShipping || intent.canadian ||
+    intent.rating !== undefined || intent.sale || intent.sort;
+  intent.query = keywords.join(" ").trim() || (hasFilters ? "" : original.trim());
   return intent;
 }
 

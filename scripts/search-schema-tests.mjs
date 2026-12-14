@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { defaultParseSearch, defaultStringifySearch } from "@tanstack/react-router";
-import { catalogSearchSchema } from "../src/lib/catalog-search-schema.ts";
+import { catalogSearchSchema, normalizeSearchMaximum } from "../src/lib/catalog-search-schema.ts";
 import { intentToSearchParams, parseSearchIntent } from "../src/lib/search-intent.ts";
 
 const validate = (query) => catalogSearchSchema["~standard"].validate(defaultParseSearch(query));
@@ -40,6 +40,14 @@ const terms = [
   ["piñata azul $20-$50", { q: "piñata azul", minPrice: 20, maxPrice: 50 }],
   ["winter boots", { q: "winter boots" }],
   ["wireless headphones under $50", { q: "wireless headphones", category: "electronics", maxPrice: 50 }],
+  ["phone cover 15", { q: "phone cover 15", category: "electronics" }],
+  ["café sous 0 $", { q: "café", maxPrice: 0 }],
+  ["café moins de 9,99 $", { q: "café", maxPrice: 9.99 }],
+  ["café jusqu’à 5 $", { q: "café", maxPrice: 5 }],
+  ["piñata hasta $5", { q: "piñata", maxPrice: 5 }],
+  ["piñata menos de 9,99 $", { q: "piñata", maxPrice: 9.99 }],
+  ["café entre 5 et 9,99 $", { q: "café", minPrice: 5, maxPrice: 9.99 }],
+  ["under $0", { maxPrice: 0 }],
 ];
 for (const [raw, expected] of terms) {
   const params = intentToSearchParams(parseSearchIntent(raw));
@@ -48,3 +56,10 @@ for (const [raw, expected] of terms) {
 }
 console.log(`Search box to URL: ${terms.length}/${terms.length} passed`);
 console.log("Search URL parsing and Standard Schema regression checks passed.");
+
+for (const price of [0, 5, 9.99, 10, 2000]) {
+  assert.equal(normalizeSearchMaximum(price, 2000), price, "exact result and saved-search limit");
+}
+assert.equal(normalizeSearchMaximum(undefined, 2000), 2000);
+assert.equal(normalizeSearchMaximum(-1, 2000), 0);
+console.log("PASS: exact low and zero search price limits");

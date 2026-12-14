@@ -14,3 +14,10 @@ export const catalogSearchSchema = z.object({
   sale: z.boolean().catch(false).default(false),
   sort: z.string().catch("relevance").default("relevance"),
 });
+
+/** Keep exact nonnegative CAD limits, including zero and cents. */
+export function normalizeSearchMaximum(value: number | undefined, ceiling: number): number {
+  return value === undefined || !Number.isFinite(value)
+    ? ceiling
+    : Math.max(0, Math.min(ceiling, value));
+}

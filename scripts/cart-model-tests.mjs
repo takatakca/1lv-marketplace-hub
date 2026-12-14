@@ -97,3 +97,5 @@ assert.equal(
   "Unrelated edits retain the original line's revision",
 );
 console.log("PASS: 1LV cart hydration, identity, quantity and mutation regressions");
+
+await import("./account-cart-tests.mjs");

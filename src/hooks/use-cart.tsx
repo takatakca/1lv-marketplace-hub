@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import {
   applyCartChange,
+  CART_LIMIT,
   cartLineId,
   cartQuantity,
   isLiveProductId,
@@ -63,8 +64,39 @@ type CartContextValue = {
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
 
-function replayCartChanges(items: CartItem[], changes: CartChange[]): CartItem[] {
-  return changes.reduce(applyCartChange, items);
+type AccountWrite = { kind: "clear" } | { kind: "set"; target: CartItem; qty: number };
+type PendingChange = { change: CartChange; planned?: AccountWrite };
+
+function planWrite(items: CartItem[], change: CartChange): AccountWrite | undefined {
+  if (change.kind === "clear") return { kind: "clear" };
+  const next = applyCartChange(items, change);
+  const lineId = change.kind === "add" ? change.item.lineId : change.lineId;
+  const updated = next.find((item) => item.lineId === lineId);
+  const target = change.kind === "add" ? updated : items.find((item) => item.lineId === lineId);
+  if (!target || !isLiveProductId(target.productId)) return undefined;
+  return { kind: "set", target, qty: updated?.qty ?? 0 };
+}
+
+function applyWrite(items: CartItem[], write: AccountWrite): CartItem[] {
+  if (write.kind === "clear") return [];
+  const lineId = write.target.lineId;
+  if (write.qty === 0) return items.filter((item) => item.lineId !== lineId);
+  const existing = items.find((item) => item.lineId === lineId);
+  const line = {
+    ...(existing ?? write.target),
+    qty: write.qty,
+    cartRevision: undefined,
+    guestRevision: undefined,
+  };
+  return existing
+    ? items.map((item) => item.lineId === lineId ? line : item)
+    : [...items, line].slice(0, CART_LIMIT);
+}
+
+function replayCartChanges(items: CartItem[], changes: PendingChange[]): CartItem[] {
+  return changes.reduce((current, entry) =>
+    entry.planned ? applyWrite(current, entry.planned) : applyCartChange(current, entry.change),
+  items);
 }
 
 /**
@@ -75,24 +107,26 @@ function replayCartChanges(items: CartItem[], changes: CartChange[]): CartItem[]
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user, loading: authLoading } = useAuth();
   const userId = user?.id ?? null;
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [cartView, setCartView] = useState<{ owner: string | null; items: CartItem[] }>({
+    owner: null, items: [],
+  });
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("syncing");
   const [retryToken, setRetryToken] = useState(0);
 
   const itemsRef = useRef<CartItem[]>([]);
   const serverItemsRef = useRef<CartItem[]>([]);
-  const pendingRef = useRef<CartChange[]>([]);
+  const pendingRef = useRef<PendingChange[]>([]);
   const accountRef = useRef<string | null>(null);
   const generationRef = useRef(0);
   const readyRef = useRef(false);
-  const flushingRef = useRef(false);
+  const flushingRef = useRef(new Map<string, Promise<void>>());
   const guestReadRef = useRef(0);
   const guestWritesRef = useRef(0);
   const guestWriteFailedRef = useRef(false);
 
   const show = useCallback((next: CartItem[]) => {
     itemsRef.current = next;
-    setItems(next);
+    setCartView({ owner: accountRef.current, items: next });
   }, []);
 
   const refreshGuest = useCallback(async (generation: number) => {
@@ -114,65 +148,56 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [show]);
 
   const flushPending = useCallback(async () => {
-    if (flushingRef.current || !readyRef.current || !accountRef.current) return;
+    const account = accountRef.current;
+    if (!account || !readyRef.current || flushingRef.current.has(account)) return;
     const generation = generationRef.current;
-    flushingRef.current = true;
+    const current = () => generation === generationRef.current && account === accountRef.current;
+    const queue = pendingRef.current;
+    let release = () => {};
+    const done = new Promise<void>((resolve) => { release = resolve; });
+    flushingRef.current.set(account, done);
 
     try {
-      while (pendingRef.current.length > 0) {
-        if (generation !== generationRef.current || !accountRef.current) return;
-        const change = pendingRef.current[0];
-        if (change.kind === "clear") {
-          await clearAccountCart();
-          if (generation !== generationRef.current) return;
+      while (queue.length > 0) {
+        if (!current()) return;
+        const entry = queue[0];
+        // Freeze the absolute write before the first request. A lost response
+        // may have committed; re-reading canonical state must not add again.
+        const write = entry.planned ?? planWrite(serverItemsRef.current, entry.change);
+        if (!write) {
+          serverItemsRef.current = applyCartChange(serverItemsRef.current, entry.change);
+          queue.shift();
+          continue;
+        }
+        entry.planned = write;
+        if (write.kind === "clear") {
+          await clearAccountCart(account);
+          if (!current()) return;
           serverItemsRef.current = [];
         } else {
-          const next = applyCartChange(serverItemsRef.current, change);
-          const target =
-            change.kind === "add"
-              ? change.item
-              : serverItemsRef.current.find((item) => item.lineId === change.lineId);
-
-          if (target && isLiveProductId(target.productId)) {
-            const qty =
-              change.kind === "remove"
-                ? 0
-                : (next.find((item) => item.lineId === target.lineId)?.qty ?? 0);
-            // Absolute quantities make retry safe if an HTTP response was lost.
-            const savedQty = await setAccountCartItem(target, qty);
-            if (generation !== generationRef.current) return;
-            serverItemsRef.current =
-              savedQty === 0
-                ? next.filter((item) => item.lineId !== target.lineId)
-                : next.map((item) =>
-                    item.lineId === target.lineId ? { ...item, qty: savedQty } : item,
-                  );
-          } else {
-            serverItemsRef.current = next;
-          }
+          const qty = await setAccountCartItem(account, write.target, write.qty);
+          if (!current()) return;
+          serverItemsRef.current = applyWrite(serverItemsRef.current, { ...write, qty });
         }
-        pendingRef.current.shift();
+        queue.shift();
       }
 
-      const canonical = await listAccountCartItems();
-      if (generation !== generationRef.current) return;
+      const canonical = await listAccountCartItems(account);
+      if (!current()) return;
       serverItemsRef.current = canonical;
-      show(replayCartChanges(canonical, pendingRef.current));
-      setSyncStatus("ready");
+      show(replayCartChanges(canonical, queue));
+      setSyncStatus(queue.length ? "syncing" : "ready");
     } catch (error) {
-      if (generation !== generationRef.current) return;
+      if (!current()) return;
       console.error("[1LV cart] Account sync failed:", error);
       readyRef.current = false;
       setSyncStatus("error");
     } finally {
-      flushingRef.current = false;
-      if (
-        generation === generationRef.current &&
-        readyRef.current &&
-        pendingRef.current.length > 0
-      ) {
-        void flushPending();
-      }
+      // An old generation releases only its own account's write barrier.
+      // The current account may have queued work while another was in flight.
+      if (flushingRef.current.get(account) === done) flushingRef.current.delete(account);
+      release();
+      if (readyRef.current && pendingRef.current.length > 0) void flushPending();
     }
   }, [show]);
 
@@ -210,6 +235,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     void (async () => {
       try {
+        // Same-account retries wait for the older request to settle; another
+        // account is independent and cannot inherit its queued changes.
+        await flushingRef.current.get(userId);
+        if (generation !== generationRef.current) return;
         await reconcileGuestCart(
           userId,
           transferGuestCart,
@@ -217,12 +246,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         );
         if (generation !== generationRef.current) return;
 
-        const canonical = await listAccountCartItems();
+        const canonical = await listAccountCartItems(userId);
         if (generation !== generationRef.current) return;
         serverItemsRef.current = canonical;
         show(replayCartChanges(canonical, pendingRef.current));
         readyRef.current = true;
-        setSyncStatus("ready");
+        setSyncStatus(pendingRef.current.length ? "syncing" : "ready");
         void flushPending();
       } catch (error) {
         if (generation !== generationRef.current) return;
@@ -236,7 +265,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const mutate = useCallback(
     (change: CartChange) => {
-      if (authLoading) {
+      if (authLoading || accountRef.current !== userId) {
         toast.info("Your cart is loading. Please try again in a moment.");
         return;
       }
@@ -274,8 +303,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       const next = applyCartChange(itemsRef.current, change);
       show(next);
-      pendingRef.current.push(change);
-      if (readyRef.current) void flushPending();
+      pendingRef.current.push({ change });
+      if (readyRef.current) {
+        setSyncStatus("syncing");
+        void flushPending();
+      }
     },
     [authLoading, userId, show, flushPending, refreshGuest],
   );
@@ -321,13 +353,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (userId) {
           // The webhook owns account reconciliation. Only refresh an idle cart
           // and never overwrite edits that started while the request was pending.
-          if (flushingRef.current || pendingRef.current.length) return;
+          if (flushingRef.current.has(userId) || pendingRef.current.length) return;
           const before = serverItemsRef.current;
-          const canonical = await listAccountCartItems();
+          const canonical = await listAccountCartItems(userId);
           if (
             !isCurrent() ||
             before !== serverItemsRef.current ||
-            flushingRef.current ||
+            flushingRef.current.has(userId) ||
             pendingRef.current.length
           )
             return;
@@ -353,6 +385,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     },
     [authLoading, userId, show, refreshGuest],
   );
+  // Mask the previous account synchronously during the render before effects.
+  const viewCurrent = !authLoading && cartView.owner === userId && accountRef.current === userId;
+  const items = viewCurrent ? cartView.items : [];
+  const viewStatus = viewCurrent ? syncStatus : "syncing";
   const count = items.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
 
@@ -366,7 +402,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         clear,
         count,
         subtotal,
-        syncStatus,
+        syncStatus: viewStatus,
         retrySync,
         refreshPaidCart,
       }}

@@ -7,7 +7,7 @@ import {
   localeFor,
 } from "@/lib/marketplace-language";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { catalogSearchSchema } from "@/lib/catalog-search-schema";
+import { catalogSearchSchema, normalizeSearchMaximum } from "@/lib/catalog-search-schema";
 import { useState, useMemo, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -78,7 +78,7 @@ function SearchPage() {
 
   const [sort, setSort] = useState<Sort>(safeSort);
   const [maxPrice, setMaxPrice] = useState<number>(
-    sp.maxPrice !== undefined ? Math.max(10, Math.min(PRICE_CEILING, sp.maxPrice)) : PRICE_CEILING,
+    normalizeSearchMaximum(sp.maxPrice, PRICE_CEILING),
   );
   const [minPrice, setMinPrice] = useState<number>(
     sp.minPrice !== undefined ? Math.max(0, sp.minPrice) : 0,
@@ -136,9 +136,7 @@ function SearchPage() {
   useEffect(() => {
     setSort(safeSort);
     setMaxPrice(
-      sp.maxPrice !== undefined
-        ? Math.max(10, Math.min(PRICE_CEILING, sp.maxPrice))
-        : PRICE_CEILING,
+      normalizeSearchMaximum(sp.maxPrice, PRICE_CEILING),
     );
     setMinPrice(sp.minPrice !== undefined ? Math.max(0, sp.minPrice) : 0);
     setFreeShip(sp.freeShipping);
@@ -312,9 +310,9 @@ function SearchPage() {
         </p>
         <input
           type="range"
-          min={10}
+          min={0}
           max={PRICE_CEILING}
-          step={10}
+          step={0.01}
           value={maxPrice}
           onChange={(e) => setMaxPrice(Number(e.target.value))}
           className="w-full"
