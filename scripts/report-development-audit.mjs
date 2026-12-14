@@ -48,3 +48,38 @@ if (counts.total > 0) {
 } else {
   console.log("PASS: full development-inclusive dependency audit has zero findings.");
 }
+
+// Optional proposal only: npm's own resolver runs in an isolated directory.
+// Never modify the checkout, install scripts, use --force, or push from CI.
+if (counts.total > 0 && process.argv.includes("--propose-fix")) {
+  const { mkdtempSync, copyFileSync, readFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const directory = mkdtempSync(join(tmpdir(), "1lv-audit-proposal-"));
+  const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+  try {
+    const originalManifest = readJson("package.json");
+    const originalLock = readJson("package-lock.json");
+    for (const name of ["package.json", "package-lock.json"]) copyFileSync(name, join(directory, name));
+    const fixArgs = ["audit", "fix", "--package-lock-only", "--ignore-scripts", "--no-fund", "--include=dev", "--json"];
+    const options = { cwd: directory, encoding: "utf8", timeout: 150000, maxBuffer: 8 * 1024 * 1024 };
+    const fix = npmEntry ? spawnSync(process.execPath, [npmEntry, ...fixArgs], options) : spawnSync("npm", fixArgs, options);
+    let output;
+    try { output = JSON.parse(fix.stdout ?? ""); } catch { output = {}; }
+    if (fix.error || ![0, 1].includes(fix.status) || output.error) {
+      console.log("LOCK_PROPOSAL_ERROR " + JSON.stringify({ status: fix.status, code: safe(output.error?.code ?? fix.error?.code), message: safe(output.error?.summary ?? output.error?.message) }));
+    } else {
+      const manifest = readJson(join(directory, "package.json"));
+      const lock = readJson(join(directory, "package-lock.json"));
+      const keys = new Set([...Object.keys(originalLock.packages), ...Object.keys(lock.packages)]);
+      const changes = [...keys].filter((key) => JSON.stringify(originalLock.packages[key]) !== JSON.stringify(lock.packages[key])).map((key) => ({ key, value: lock.packages[key] ?? null }));
+      const runtimeChanges = changes.filter(({ key, value }) => key !== "" && (originalLock.packages[key]?.dev !== true && originalLock.packages[key] !== undefined || value !== null && value.dev !== true)).map(({ key }) => key);
+      const summary = { changes: changes.length, manifestChanged: JSON.stringify(originalManifest) !== JSON.stringify(manifest), runtimeChanges, after: output.audit?.metadata?.vulnerabilities ?? output.metadata?.vulnerabilities ?? null };
+      console.log("LOCK_PROPOSAL " + JSON.stringify(summary));
+      if (!summary.manifestChanged && runtimeChanges.length === 0 && changes.length <= 100 && JSON.stringify(changes).length <= 160000) {
+        for (const change of changes) console.log("LOCK_DELTA " + JSON.stringify(change));
+        console.log("LOCK_PROPOSAL_COMPLETE " + changes.length);
+      } else console.log("LOCK_PROPOSAL_REVIEW_REQUIRED: no delta emitted; inspect changes before use.");
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+}
