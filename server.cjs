@@ -32,6 +32,11 @@ function resolveReleaseRevision() {
   const markers = [readMarker(CURRENT_RELEASE_FILE), readMarker(ARCHIVE_REVISION_FILE)];
   const release = path.dirname(DIST_DIR);
   const linked = path.dirname(release) === path.join(__dirname, "releases");
+  // A redirected build must resolve to the supported versioned layout.
+  // Otherwise root markers or an inherited environment can identify the wrong bundle.
+  if (DIST_DIR !== DIST_PATH && (!linked || path.basename(DIST_DIR) !== "dist")) {
+    return null;
+  }
   if (linked) markers.push(readMarker(path.join(release, "REVISION")));
 
   const revisions = new Set(markers.filter((value) => value !== null));

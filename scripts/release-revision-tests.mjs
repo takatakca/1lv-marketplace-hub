@@ -12,14 +12,15 @@ const active = "abcd".repeat(10);
 const old = "9876".repeat(10);
 let count = 0;
 
-function check(label, { current, archive, env, linked, nested, broken }, expected) {
+function check(label, { current, archive, env, linked, nested, broken, foreign, alternate }, expected) {
   const root = mkdtempSync(join(tmpdir(), "1lv-release-"));
   try {
-    const release = linked ? join(root, "releases", linked) : root;
-    mkdirSync(join(release, "dist", "client"), { recursive: true });
-    mkdirSync(join(release, "dist", "server"));
-    writeFileSync(join(release, "dist", "server", "server.js"), "");
-    if (linked) symlinkSync(join(release, "dist"), join(root, "dist"), "dir");
+    const release = linked ? join(root, "releases", linked) : foreign ? join(root, "other") : root;
+    const dist = join(release, alternate ? "alternate" : "dist");
+    mkdirSync(join(dist, "client"), { recursive: true });
+    mkdirSync(join(dist, "server"));
+    writeFileSync(join(dist, "server", "server.js"), "");
+    if (linked || foreign) symlinkSync(dist, join(root, "dist"), "dir");
     if (current !== undefined) writeFileSync(join(root, "CURRENT"), current);
     if (archive !== undefined) writeFileSync(join(root, "REVISION"), archive);
     if (nested !== undefined) writeFileSync(join(release, "REVISION"), nested);
@@ -71,4 +72,7 @@ check("link without proof", { linked: active, env: active });
 check("partial activation", { linked: active, current: old, nested: active, env: active });
 check("wrong release folder", { linked: old, current: active, nested: active, env: active });
 check("rollback", { linked: old, current: old, nested: old, env: active }, old);
+check("unexpected symlink with environment", { foreign: true, env: active });
+check("unexpected symlink with root archive marker", { foreign: true, archive: active, env: old });
+check("versioned symlink to alternate bundle", { linked: active, alternate: true, nested: active, env: old });
 console.log(`Release revision startup checks: ${count}/${count} passed`);
