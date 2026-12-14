@@ -167,6 +167,35 @@ try {
   assert.deepEqual(await read(pending.second), []);
   await pending.context.close();
 
+  // An acknowledged retry must not consume new intent that happens to use
+  // the same line id as a removed or reduced submitted line.
+  const edits = await fixture();
+  for (const kind of ["remove", "clear", "set"]) {
+    await add(edits.first);
+    const before = edits.attempts.length;
+    await assert.rejects(edits.first.evaluate((id) => window.cart.reconcileGuestCart(id, async (attempt) => {
+      await window.sendMerge(attempt);
+      throw Error("lost acknowledgement after edits fixture");
+    }, () => true), owner), /lost acknowledgement after edits fixture/);
+    if (kind === "set") {
+      await add(edits.second);
+      await change(edits.second, { kind: "set", lineId: product, qty: 2 });
+    } else {
+      await change(edits.second, kind === "remove" ? { kind, lineId: product } : { kind });
+      await add(edits.second);
+    }
+    assert.equal((await read(edits.first))[0].qty, 2);
+    await edits.init(edits.first);
+    await sync(edits.first);
+    assert.deepEqual(edits.attempts[before], edits.attempts[before + 1], "retry preserves immutable attempt");
+    assert.equal((await read(edits.second))[0].qty, 2, kind + " preserves subsequent intent");
+    await sync(edits.second);
+    assert.notEqual(edits.attempts[before + 1].mergeId, edits.attempts[before + 2].mergeId);
+    assert.deepEqual(await read(edits.first), []);
+  }
+  await edits.context.close();
+  console.log("PASS: pending merge retry preserves remove/re-add, clear/re-add and reduced quantity intent");
+
   // Original paid-line assertions, now against real transactional storage.
   const f = await fixture({ version: 2, items: [], appliedMergeId: key });
   const a = f.first, b = f.second;
@@ -182,7 +211,10 @@ try {
   assert.equal(await paid(b, [firstReceipt]), false, "pending merge wins");
   await sync(a);
   const fresh = receipt((await add(a))[0]);
-  await Promise.all([add(a), paid(a, [fresh])]);
+  await a.evaluate(({ item, fresh }) => Promise.all([
+    window.cart.changeGuestCart({ kind: "add", item }),
+    window.cart.reconcilePaidGuestCart([fresh], () => true),
+  ]), { item, fresh });
   assert.equal((await read(a))[0].qty, 4, "addition queued before cleanup survives");
   await change(a, { kind: "set", lineId: product, qty: 2 });
   assert.equal(await paid(a, [fresh]), false, "edit back survives");
