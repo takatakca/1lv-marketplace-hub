@@ -102,3 +102,8 @@ Le serveur canonique reste Node/TanStack (`server.cjs`, `nitro: false`). Retrait
 ### Résolution complète du graphe dev — 14 décembre 2026
 
 Proposition npm issue du job CI 151569365114 (05:29:28 HNE): `npm audit fix --package-lock-only --ignore-scripts --no-fund --include=dev --json`, dans un répertoire temporaire, sans force et sans push CI. Résultat proposé : zéro alerte. Application des 20 deltas relus (19 mises à jour dev + 1 nouvelle dépendance transitive dev, aucune entrée runtime ni plage du manifeste modifiée par npm). TypeScript ESLint 8.75.0, minimatch 11.0.13, cross-spawn 7.1.2, launch-editor 2.14.2, shell-quote 1.12.0, ws 8.23.2, autres deltas exclusivement dev. La proposition n'est pas la certification: réinstallation figée, audit complet bloquant, audit production, build/lint/TypeScript et tests CI du SHA final requis. Le générateur de proposition temporaire est retiré. Preuve de la proposition: https://github.com/takatakca/1lv-marketplace-hub/actions/runs/49265231360/job/151569365114 .
+
+
+## 14 décembre 2026 — Contrat artefact et priorité du runtime
+
+Le build CI inscrit le SHA réel dans `dist/REVISION` hors du répertoire public. Les marqueurs contradictoires invalident la santé; une variable seule ne suffit plus hors fixture CI sans DB. `npm start` fournit un point d'entrée Node explicite. Le serveur délègue toujours `/api` et les espaces privés au runtime, même si un fichier statique les masque; refuse les liens statiques qui sortent du client et protège les réponses privées/API de la mise en cache. Ces contrôles sont exercés sur une boucle locale isolée; ils ne prouvent pas le proxy LIVE. Voir [déploiement](DEPLOYMENT.md). Aucun déploiement autorisé par cette modification.

@@ -29,7 +29,11 @@ function readMarker(file) {
 }
 
 function resolveReleaseRevision() {
-  const markers = [readMarker(CURRENT_RELEASE_FILE), readMarker(ARCHIVE_REVISION_FILE)];
+  const markers = [
+    readMarker(CURRENT_RELEASE_FILE),
+    readMarker(ARCHIVE_REVISION_FILE),
+    readMarker(path.join(DIST_DIR, "REVISION")),
+  ];
   const release = path.dirname(DIST_DIR);
   const linked = path.dirname(release) === path.join(__dirname, "releases");
   // A redirected build must resolve to the supported versioned layout.
@@ -41,7 +45,10 @@ function resolveReleaseRevision() {
 
   const revisions = new Set(markers.filter((value) => value !== null));
   if (!linked && revisions.size === 0) {
-    // Standalone builds and CI may supply only the runtime variable.
+    // A runtime variable alone is not evidence of the compiled release.
+    // Preserve only the explicitly database-skipped, isolated CI fixture.
+    if (process.env.GITHUB_ACTIONS !== "true" ||
+        process.env.HEALTH_SKIP_DATABASE_CHECK !== "1") return null;
     const value = process.env.RELEASE_REVISION?.trim() || "";
     return FULL_SHA.test(value) ? value : null;
   }
@@ -257,6 +264,19 @@ const PRIVATE_ROUTE_PREFIXES = [
   "/wishlist",
 ];
 
+function normalizedRoutePath(req) {
+  const decoded = decodeURIComponent(new URL(req.url || "/", "http://localhost").pathname);
+  if (decoded.includes("\\") || /[\u0000-\u001f\u007f]/.test(decoded))
+    throw new Error("Invalid request path");
+  return path.posix.normalize("/" + decoded.replace(/^\/+/, ""));
+}
+
+function runtimeOnlyPath(pathname) {
+  return ["/api", ...PRIVATE_ROUTE_PREFIXES].some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
+  );
+}
+
 function requestRequiresNoStore(req) {
   const method = String(req.method || "GET").toUpperCase();
   if (method !== "GET" && method !== "HEAD") return true;
@@ -264,14 +284,12 @@ function requestRequiresNoStore(req) {
 
   let pathname = "/";
   try {
-    pathname = new URL(req.url || "/", "http://localhost").pathname;
+    pathname = normalizedRoutePath(req);
   } catch {
     return true;
   }
 
-  return PRIVATE_ROUTE_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
-  );
+  return runtimeOnlyPath(pathname);
 }
 
 function writeWebResponse(req, response, res) {
@@ -338,41 +356,53 @@ async function tryServeStatic(req, res) {
 
   let pathname;
   try {
-    pathname = decodeURIComponent(new URL(req.url || "/", "http://localhost").pathname);
+    pathname = normalizedRoutePath(req);
   } catch {
-    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
     res.end("Bad Request");
     return true;
   }
 
-  if (pathname.endsWith("/")) return false;
+  // A stale prerender or a misplaced public file must never shadow the
+  // health route, an API endpoint, or an authenticated page.
+  if (runtimeOnlyPath(pathname) || pathname.endsWith("/")) return false;
 
   const clientRoot = path.resolve(CLIENT_DIR);
   const relativePath = pathname.replace(/^\/+/, "");
   const requested = path.resolve(CLIENT_DIR, relativePath);
 
   if (requested !== clientRoot && !requested.startsWith(clientRoot + path.sep)) {
-    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
     res.end("Forbidden");
     return true;
   }
 
   let stat;
+  let resolved;
   try {
-    stat = await fs.promises.stat(requested);
+    resolved = await fs.promises.realpath(requested);
+    stat = await fs.promises.stat(resolved);
   } catch {
     return false;
   }
 
+  // Lexical containment is not sufficient for links inside an artifact.
+  if (resolved !== clientRoot && !resolved.startsWith(clientRoot + path.sep)) {
+    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+    res.end("Forbidden");
+    return true;
+  }
   if (!stat.isFile()) return false;
 
   const ext = path.extname(requested).toLowerCase();
   const headers = {
     "Content-Type": MIME[ext] || "application/octet-stream",
     "Content-Length": stat.size,
-    "Cache-Control": requested.includes(`${path.sep}assets${path.sep}`)
-      ? "public, max-age=31536000, immutable"
-      : "no-cache",
+    "Cache-Control": requestRequiresNoStore(req)
+      ? "no-store"
+      : requested.startsWith(path.join(clientRoot, "assets") + path.sep)
+        ? "public, max-age=31536000, immutable"
+        : "no-cache",
   };
 
   res.writeHead(200, headers);
@@ -381,7 +411,7 @@ async function tryServeStatic(req, res) {
     return true;
   }
 
-  fs.createReadStream(requested)
+  fs.createReadStream(resolved)
     .on("error", (error) => {
       console.error("[1lv.ca] Static file stream failed:", error);
       if (!res.headersSent) {
@@ -452,7 +482,9 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
 
 server.listen(PORT, HOST, () => {
-  console.log(`[1lv.ca] TanStack server listening on ${HOST}:${PORT}`);
+  const address = server.address();
+  const boundPort = address && typeof address === "object" ? address.port : PORT;
+  console.log(`[1lv.ca] TanStack server listening on ${HOST}:${boundPort}`);
   console.log(`[1lv.ca] Static assets: ${CLIENT_DIR}`);
   console.log(`[1lv.ca] Server entry: ${SERVER_ENTRY}`);
 });

@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 // Only contact the compiled server on loopback. Validate redirects before any follow-up.
 const port = Number(process.env.PORT);
 assert.ok(Number.isInteger(port) && port > 0 && port <= 65535);
 const origin = "http://127.0.0.1:" + port;
+if (process.env.GITHUB_ACTIONS === "true") {
+  assert.match(process.env.GITHUB_SHA ?? "", /^[0-9a-f]{40}$/);
+  assert.equal(readFileSync(new URL("../dist/REVISION", import.meta.url), "utf8").trim(), process.env.GITHUB_SHA,
+    "compiled artifact must carry the actual CI checkout SHA");
+}
 const routes = [
   "/", "/search", "/categories", "/deals", "/trending", "/new-arrivals",
   "/cart", "/login", "/signup", "/vendor-pricing", "/help", "/privacy",

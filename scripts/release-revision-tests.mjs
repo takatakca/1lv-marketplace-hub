@@ -12,7 +12,7 @@ const active = "abcd".repeat(10);
 const old = "9876".repeat(10);
 let count = 0;
 
-function check(label, { current, archive, env, linked, nested, broken, foreign, alternate }, expected) {
+function check(label, { current, archive, env, linked, nested, broken, foreign, alternate, stamp, ci }, expected) {
   const root = mkdtempSync(join(tmpdir(), "1lv-release-"));
   try {
     const release = linked ? join(root, "releases", linked) : foreign ? join(root, "other") : root;
@@ -24,10 +24,12 @@ function check(label, { current, archive, env, linked, nested, broken, foreign, 
     if (current !== undefined) writeFileSync(join(root, "CURRENT"), current);
     if (archive !== undefined) writeFileSync(join(root, "REVISION"), archive);
     if (nested !== undefined) writeFileSync(join(release, "REVISION"), nested);
+    if (stamp !== undefined) writeFileSync(join(dist, "REVISION"), stamp);
     if (broken === "directory") mkdirSync(join(root, "REVISION"));
     if (broken === "dangling") symlinkSync(join(root, "missing"), join(root, "CURRENT"));
 
     const runtime = env === undefined ? {} : { RELEASE_REVISION: env };
+    if (ci) Object.assign(runtime, { GITHUB_ACTIONS: "true", HEALTH_SKIP_DATABASE_CHECK: "1" });
     let listened = false;
     const http = {
       createServer: () => ({
@@ -51,7 +53,14 @@ function check(label, { current, archive, env, linked, nested, broken, foreign, 
 }
 
 check("absent", {});
-check("valid standalone environment", { env: active.toUpperCase() }, active);
+check("unproven standalone environment", { env: active.toUpperCase() });
+check("isolated CI environment fallback", { env: active.toUpperCase(), ci: true }, active);
+check("compiled stamp alone", { stamp: active + "\n" }, active);
+check("compiled stamp defeats stale environment", { stamp: old, env: active }, old);
+check("compiled and archive markers disagree", { stamp: old, archive: active, env: active });
+check("invalid compiled marker refuses fallback", { stamp: "invalid", archive: active, env: active });
+check("linked compiled stamp agrees", { linked: active, stamp: active, nested: active }, active);
+check("linked compiled stamp disagrees", { linked: active, stamp: old, nested: active, env: active });
 check("invalid standalone environment", { env: "short" });
 check("archive alone", { archive: active + "\n" }, active);
 check("CURRENT alone", { current: active + "\r\n" }, active);
