@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { lstatSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { lstatSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const root = realpathSync(process.cwd());
@@ -26,6 +26,15 @@ function eligibleStatus(status, after) {
 }
 
 requireDirectory(dist);
+// Verify the entire generated output is ignored and untracked before
+// changing even its stamp. A tracked release file must remain untouched.
+const existingOutput = Boolean(lstatSync(dist, { throwIfNoEntry: false }));
+if (existingOutput) {
+  const tracked = git("ls-files", "--", "dist");
+  const ignored = git("check-ignore", "--", "dist/");
+  if (tracked !== "" || ignored === null)
+    throw Error("Refusing to clean output not proven to be ignored and untracked.");
+}
 // Invalidate the old build stamp before building. Never touch root CURRENT or REVISION.
 const old = lstatSync(marker, { throwIfNoEntry: false });
 if (old) {
@@ -38,12 +47,24 @@ const eligible = fullSha.test(head ?? "") && eligibleStatus(status, false);
 if (ci && (!eligible || process.env.GITHUB_SHA !== head)) {
   throw Error("CI release build requires its exact clean checkout SHA.");
 }
+// A successful compiler exit must not certify a server/client file left by
+// an earlier build. Clear ONLY the ignored generated dist directory, never
+// a tracked path, a redirected directory, or a live release pointer.
+if (existingOutput) {
+  requireDirectory(dist);
+  rmSync(dist, { recursive: true });
+}
 const vite = resolve(root, "node_modules/vite/bin/vite.js");
-const built = spawnSync(process.execPath, [vite, "build", ...process.argv.slice(2)], {
+// The certified build has a fixed output contract. The explicit build:dev
+// command is still available for custom development builds.
+if (process.argv.length !== 2) throw Error("Certified build does not accept Vite overrides.");
+const built = spawnSync(process.execPath, [vite, "build"], {
   cwd: root, stdio: "inherit",
 });
 if (built.error || built.status !== 0) throw Error("Vite build did not complete.");
 requireDirectory(dist);
+requireDirectory(join(dist, "client"));
+requireDirectory(join(dist, "server"));
 requireRegularFile(join(dist, "client", "index.html"));
 requireRegularFile(join(dist, "server", "server.js"));
 const after = git("status", "--porcelain=v1", "--untracked-files=all");

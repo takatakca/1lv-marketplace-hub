@@ -58,14 +58,27 @@ try {
   assert.equal(build(ci).status, 0);
   assert.notEqual(build({ ...ci, FIXTURE_FAIL: "1" }).status, 0);
   assert.equal(existsSync(marker), false, "failed rebuild cannot inherit a stamp");
-  rmSync(join(root, "dist"), { recursive: true });
+  // A previous complete build must not conceal an incomplete next build.
+  assert.equal(build(ci).status, 0);
+  assert.ok(existsSync(join(root, "dist/server/server.js")));
   assert.notEqual(build({ ...ci, FIXTURE_INCOMPLETE: "1" }).status, 0);
   assert.equal(existsSync(marker), false);
+  assert.equal(existsSync(join(root, "dist/server/server.js")), false);
+  // The cleanup is constrained to ignored, untracked output.
+  assert.equal(build(ci).status, 0);
+  git("add", "-f", "dist/server/server.js", "dist/REVISION");
+  git("-c", "user.name=Local fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "tracked output fixture");
+  const trackedSha = git("rev-parse", "HEAD");
+  assert.notEqual(build({ GITHUB_ACTIONS: "true", GITHUB_SHA: trackedSha }).status, 0);
+  assert.ok(existsSync(join(root, "dist/server/server.js")), "tracked output preserved");
+  assert.equal(readFileSync(marker, "utf8"), sha + "\n", "tracked stamp preserved");
+  git("rm", "-f", "dist/server/server.js", "dist/REVISION");
+  git("-c", "user.name=Local fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "remove tracked fixture");
   rmSync(join(root, "dist"), { recursive: true });
   mkdirSync(join(root, "other"));
   symlinkSync(join(root, "other"), join(root, "dist"), "dir");
-  assert.notEqual(build(ci).status, 0, "refuse redirected build target");
-  console.log("PASS: build provenance, exact checkout, stale stamp, dirty source, failed/incomplete build, symlink guard");
+  assert.notEqual(build({ GITHUB_ACTIONS: "true", GITHUB_SHA: git("rev-parse", "HEAD") }).status, 0, "refuse redirected build target");
+  console.log("PASS: build provenance, exact checkout, stale stamp, dirty source, failed/incomplete fresh build, tracked-output and symlink guards");
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

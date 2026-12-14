@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "check:architecture": "node scripts/check-architecture.mjs && node scripts/release-revision-tests.mjs && node scripts/report-development-audit.mjs --pr-only && node scripts/release-artifact-tests.mjs && node scripts/server-static-boundary-tests.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs && node scripts/release-revision-tests.mjs && node scripts/report-development-audit.mjs --pr-only && node scripts/release-artifact-tests.mjs && node scripts/server-static-boundary-tests.mjs && node scripts/live-production-proof-tests.mjs",
     "qa:request-origin": "node scripts/request-origin-tests.mjs && node scripts/health-readiness-tests.mjs",
     "qa:csv-parser": "node scripts/csv-parser-tests.mjs",
     "qa:dependency-audit": "node scripts/report-development-audit.mjs",
