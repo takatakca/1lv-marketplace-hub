@@ -14,7 +14,6 @@ import {
   applyCartChange,
   cartLineId,
   cartQuantity,
-  CART_STORAGE_KEY,
   isLiveProductId,
   normalizeCartVariant,
   type CartChange,
@@ -25,6 +24,7 @@ import {
   readGuestCart,
   reconcileGuestCart,
   reconcilePaidGuestCart,
+  subscribeGuestCart,
 } from "@/lib/guest-cart-storage";
 import { getGuestPaymentContext } from "@/services/guest-payment";
 import {
@@ -86,11 +86,32 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const generationRef = useRef(0);
   const readyRef = useRef(false);
   const flushingRef = useRef(false);
+  const guestReadRef = useRef(0);
+  const guestWritesRef = useRef(0);
+  const guestWriteFailedRef = useRef(false);
 
   const show = useCallback((next: CartItem[]) => {
     itemsRef.current = next;
     setItems(next);
   }, []);
+
+  const refreshGuest = useCallback(async (generation: number) => {
+    const request = ++guestReadRef.current;
+    const current = () => generation === generationRef.current &&
+      request === guestReadRef.current && guestWritesRef.current === 0 &&
+      !guestWriteFailedRef.current;
+    try {
+      const saved = await readGuestCart();
+      if (!current()) return;
+      show(saved);
+      readyRef.current = true;
+      setSyncStatus("ready");
+    } catch {
+      if (!current()) return;
+      readyRef.current = false;
+      setSyncStatus("error");
+    }
+  }, [show]);
 
   const flushPending = useCallback(async () => {
     if (flushingRef.current || !readyRef.current || !accountRef.current) return;
@@ -169,21 +190,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
       accountRef.current = null;
       serverItemsRef.current = [];
       pendingRef.current = [];
-      const refreshGuest = () => {
-        try {
-          show(readGuestCart());
-        } catch {
-          show([]);
-        }
-      };
-      const onStorage = (event: StorageEvent) => {
-        if (event.key === CART_STORAGE_KEY || event.key === null) refreshGuest();
-      };
-      refreshGuest();
-      window.addEventListener("storage", onStorage);
-      readyRef.current = true;
-      setSyncStatus("ready");
-      return () => window.removeEventListener("storage", onStorage);
+      guestWritesRef.current = 0;
+      guestWriteFailedRef.current = false;
+      show([]);
+      setSyncStatus("syncing");
+      const refresh = () => { void refreshGuest(generation); };
+      const unsubscribe = subscribeGuestCart(refresh);
+      refresh();
+      return unsubscribe;
     }
 
     if (accountRef.current !== userId) {
@@ -218,7 +232,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setSyncStatus("error");
       }
     })();
-  }, [authLoading, userId, retryToken, show, flushPending]);
+  }, [authLoading, userId, retryToken, show, flushPending, refreshGuest]);
 
   const mutate = useCallback(
     (change: CartChange) => {
@@ -226,27 +240,44 @@ export function CartProvider({ children }: { children: ReactNode }) {
         toast.info("Your cart is loading. Please try again in a moment.");
         return;
       }
-      const next = applyCartChange(itemsRef.current, change);
-      show(next);
-
       if (!userId) {
+        if (!readyRef.current || guestWriteFailedRef.current) {
+          toast.info("Your cart is unavailable. Please retry cart synchronization.");
+          return;
+        }
         const generation = generationRef.current;
+        guestWritesRef.current += 1;
+        guestReadRef.current += 1;
+        setSyncStatus("syncing");
+        // Display only committed guest intent. A failed write must never look
+        // like an item was saved, and checkout waits for all outstanding writes.
         void changeGuestCart(change)
-          .then((saved) => {
-            if (generation === generationRef.current) show(saved);
-          })
           .catch(() => {
             if (generation === generationRef.current) {
-              toast.info("Guest cart changes are available in this tab only.");
+              guestWriteFailedRef.current = true;
+              toast.error("Guest cart change was not confirmed. Please retry synchronization.");
+            }
+          })
+          .finally(() => {
+            if (generation !== generationRef.current) return;
+            guestWritesRef.current -= 1;
+            if (guestWritesRef.current !== 0) return;
+            if (guestWriteFailedRef.current) {
+              readyRef.current = false;
+              setSyncStatus("error");
+            } else {
+              void refreshGuest(generation);
             }
           });
         return;
       }
 
+      const next = applyCartChange(itemsRef.current, change);
+      show(next);
       pendingRef.current.push(change);
       if (readyRef.current) void flushPending();
     },
-    [authLoading, userId, show, flushPending],
+    [authLoading, userId, show, flushPending, refreshGuest],
   );
 
   const add: CartContextValue["add"] = (product, qty = 1, variantInput, variantIdentity) => {
@@ -315,12 +346,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
             current.checkoutKey === context.checkoutKey
           );
         });
-        if (changed && isCurrent()) show(readGuestCart());
+        if (changed && isCurrent()) await refreshGuest(generation);
       } catch {
         // A missed refresh must not discard any intent or break the receipt.
       }
     },
-    [authLoading, userId, show],
+    [authLoading, userId, show, refreshGuest],
   );
   const count = items.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);

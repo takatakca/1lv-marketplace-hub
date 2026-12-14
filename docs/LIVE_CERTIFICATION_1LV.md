@@ -76,3 +76,11 @@ Aucune fusion, publication, migration, saisie de secret ou de code, modification
 8. [ ] **Drainage, surveillance et clôture.** Après validation de la configuration, observer un drainage autorisé avec `ok: true`, compteurs `processed`, `delivered`, `failed` et `failed: 0`. Prouver le traitement d’un événement connu et la stabilité après reprise, puis vérifier le planificateur d’inventaire. Si la santé JSON, le SHA, les droits, les comptes financiers ou la mise en file ne concordent pas, interrompre la certification et faire appliquer le plan de retour autorisé. Consigner le SHA, les horodatages, la validation par l’opérateur et les liens de preuve dans GitHub et Drive avant de déclarer LIVE.
 
 Aucune fusion, aucun déploiement, aucune modification de secret, aucun paiement, aucun achat, aucun reset et aucun courriel effectués lors de ce contrôle.
+
+
+## 14 décembre 2026 — Panier invité transactionnel (candidat, non publié)
+
+- L'état du panier et le journal de transfert sont enregistrés dans un seul objet IndexedDB, avec transaction readwrite et acquittement seulement après commit. Les Web Locks coordonnent toujours le transfert réseau; les lectures de mutation ne dépendent plus d'un cache localStorage par onglet.
+- Migration une seule fois des clés historiques sans les supprimer. Un marqueur séparé bloque la réimportation si la base disparaît. Une modification ultérieure des clés par une ancienne version bloque la lecture et le paiement plutôt que de fusionner des intentions divergentes. Le cache historique n'est plus une projection active.
+- **Condition de publication et de retour arrière :** fermer/recharger les anciens onglets avant la migration; tester le parcours avec panier préexistant et transfert en attente. Un retour vers une version antérieure à IndexedDB ne doit pas réutiliser silencieusement les clés historiques (elles peuvent contenir des intentions déjà consommées). Préserver la base du navigateur et vérifier un chemin de récupération compatible; ne jamais réinitialiser le stockage d'un client ni certifier un retour arrière non testé.
+- En cas d'échec de lecture/écriture du stockage, le panier reste non prêt et bloque le paiement. Les notifications inter-onglets sont des signaux; seule une lecture transactionnelle constitue l'état réel.
