@@ -1,5 +1,9 @@
 # 1LV / DEMRICK — Certification LIVE
 
+## 15 décembre 2026 — Production non certifiée
+
+Le [contrôle du 15 décembre](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/49279428722/job/152344476170) a reçu le même HTML sur les deux routes à 02 h 20 HNE. Version et base inconnues. La PR reste en brouillon. Les indications antérieures de fusion sont historiques. Confirmer le service Coolify, le routage et la restauration isolée avant toute autorisation de publication.
+
 ## 12 décembre 2026 — Routage Coolify et certification de la version
 
 La PR nº 13 est prête pour revue. La procédure ci-dessous s’applique lors d’une publication autorisée. Cette passe ne comprend ni fusion, ni publication, ni contrôle du site public. Les relevés antérieurs sont historiques.
@@ -8,7 +12,7 @@ La PR nº 13 est prête pour revue. La procédure ci-dessous s’applique lors d
 
 - Le registre indique VPS2, `209.145.49.63` et un déploiement automatique depuis `main`. Relever dans la console autorisée le projet, l’environnement de production, l’identifiant de l’application, le domaine exact `https://1lv.ca`, le dépôt `takatakca/1lv-marketplace-hub`, la branche et le mode de déclenchement. Arrêter si deux services revendiquent la même route ou si une correspondance manque. Le DNS seul ne désigne pas l’application.
 - Relever la version active, son empreinte d’image ou d’archive et le routage précédent. Garder la copie MochaHost `1lv_node` pour le retour arrière. Ne pas lancer le workflow historique de déploiement pour activer Coolify.
-- Identifier Auth, API/RPC, stockage et PostgreSQL. Vérifier la restauration isolée, les rôles et l’historique des migrations selon la liste détaillée plus bas. Le code attend le projet dédié et le marqueur `20261212041500`. Un hôte PostgreSQL seul ne satisfait pas ces contrôles. Réserver l’accès à la source et la configuration du secret de drainage au propriétaire.
+- Identifier Auth, API/RPC, stockage et PostgreSQL. Vérifier la restauration isolée, les rôles et l’historique des migrations selon la liste détaillée plus bas. Le code attend le projet dédié et le marqueur `20261215073000`. Un hôte PostgreSQL seul ne satisfait pas ces contrôles. Réserver l’accès à la source et la configuration du secret de drainage au propriétaire.
 
 ### 2. Préparer et identifier l’artefact
 
@@ -28,7 +32,7 @@ Appliquer les étapes 5 à 8 de la liste détaillée pour les parcours authentif
 
 ### Complément du 12 décembre 2026 — Contrat de santé et recherche
 
-Le service de données attendu est `https://odoybkshqszucvoxzjyz.supabase.co` sur le port HTTPS standard. Vérifier séparément le port interne du service Node. La fonction `get_1lv_schema_version` doit renvoyer la chaîne exacte `20261212041500`. Une version numérique ou dans un tableau entraîne HTTP 503 et `database=mismatch`. Un port inattendu entraîne HTTP 503 et `database=unavailable` avant l’appel. La validation locale utilise des réponses simulées.
+Le service de données attendu est `https://odoybkshqszucvoxzjyz.supabase.co` sur le port HTTPS standard. Vérifier séparément le port interne du service Node. La fonction `get_1lv_schema_version` doit renvoyer la chaîne exacte `20261215073000`. Une version numérique ou dans un tableau entraîne HTTP 503 et `database=mismatch`. Un port inattendu entraîne HTTP 503 et `database=unavailable` avant l’appel. La validation locale utilise des réponses simulées.
 
 Après publication autorisée, saisir « café moulu », « piñata azul » et « winter boots » dans la barre de recherche. Vérifier les accents dans le paramètre `q`, le filtre maximal de 25 pour « café moulu under $25 » et l’absence de catégorie animale pour « catalogue catégorie ». Conserver la preuve des filtres et du résultat sur catalogue réel sans données personnelles. La même saisie via une URL déjà construite ne suffit pas à vérifier le traitement du champ.
 
@@ -65,7 +69,7 @@ Aucune fusion, publication, migration, saisie de secret ou de code, modification
 
 1. [ ] **Matt confirme la source et la cible.** Autoriser l’accès au projet 1LV dédié `odoybkshqszucvoxzjyz`. Identifier l’application 1LV et son service PostgreSQL privé sur Coolify VPS2. Consigner les domaines, les services Auth, API/RPC et stockage, la base et leurs rôles sans exposer d’identifiants secrets. Le candidat actuel et le workflow hébergé vérifient explicitement `odoybkshqszucvoxzjyz.supabase.co`. Si Matt confirme un autre hôte, préparer et faire vérifier une adaptation ciblée du contrat Auth, API et stockage et des gardes de cible. Une connexion PostgreSQL seule ne remplace pas ce contrat. Ne jamais rediriger le workflow actuel vers une autre base.
 2. [ ] **Prouver la restauration et figer le retour arrière.** Identifier la sauvegarde, sa date, le dernier point réparable et les données couvertes. Restaurer sur une cible isolée protégée, puis vérifier tables, référentiels, migrations, extensions, droits, clés étrangères, totaux de commandes, inventaire, pièces et compatibilité Auth. Consigner le résultat, le délai vérifié et la procédure de réconciliation des écritures créées après la sauvegarde. Conserver la copie MochaHost `1lv_node` et l’artefact applicatif précédent. Valider sur une copie la compatibilité du retour à cet artefact avec le schéma mis à jour.
-3. [ ] **Comparer l’historique des migrations avant toute application.** Sur la cible confirmée, comparer le registre au candidat, vérifier le résultat d’une simulation et examiner les scripts `20261212040500`, `20261212041000` et `20261212041500`. L’inventaire réel des migrations à appliquer doit correspondre à la simulation. Arrêter si la source, les rôles ou le registre divergent. Vérifier les autorisations du rôle de service et l’interdiction de l’ancienne fonction de libération des stocks. Après une application autorisée, relever le marqueur `20261212041500` par le canal opérateur et vérifier qu’il ne reste aucune migration attendue.
+3. [ ] **Comparer l’historique des migrations avant toute application.** Sur la cible confirmée, comparer le registre au candidat, vérifier le résultat d’une simulation et examiner les scripts `20261212040500`, `20261212041000`, `20261212041500` et `20261215073000`. L’inventaire réel des migrations à appliquer doit correspondre à la simulation. Arrêter si la source, les rôles ou le registre divergent. Vérifier les autorisations du rôle de service et l’interdiction de l’ancienne fonction de libération des stocks. Après une application autorisée, relever le marqueur `20261215073000` par le canal opérateur et vérifier qu’il ne reste aucune migration attendue.
 4. [ ] **Configuration et référence validées par Matt.** Confirmer les variables protégées côté serveur et les clés publiables côté client selon le [guide de déploiement](DEPLOYMENT.md), y compris la cible des données, l’identité TAKATAK, Stripe, les deux planificateurs et SMTP. Vérifier la concordance du secret de drainage entre Actions et le serveur sans consigner la valeur. Confirmer l’origine canonique et le mode de déclenchement. La fusion sur `main` peut déclencher Coolify. Matt doit approuver explicitement la fusion et le déploiement avant cette action. Associer l’artefact vérifié au SHA complet qui doit être servi et préciser la fenêtre de retour arrière.
 
 ## Après activation autorisée

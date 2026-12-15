@@ -6,7 +6,7 @@ select plan(228);
 
 select is(
   public.get_1lv_schema_version(),
-  '20261212041500',
+  '20261215073000',
   'production schema marker is current'
 );
 

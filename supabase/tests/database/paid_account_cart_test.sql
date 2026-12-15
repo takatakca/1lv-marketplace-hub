@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(37);
 
 select ok(
   has_function_privilege('authenticated', 'public.list_my_cart_with_revisions()', 'execute')
@@ -237,6 +237,41 @@ select is((select count(*) from guest_receipt r cross join lateral public.list_p
 update public.orders set payment_status = 'refunded' where stripe_payment_intent_id = 'pi_guestCart';
 select is((select count(*) from paid_guest_lines), 0::bigint,
   'a refunded receipt no longer authorizes guest cart cleanup');
+
+-- Exercise the checkout path, including stock rollback on a declined promotion.
+insert into public.promotions(code, name, discount_type, discount_value, active, per_customer_limit)
+values ('CARTONE', 'One per customer', 'fixed', 1, true, 1);
+create function pg_temp.discount_checkout(_customer uuid, _email text)
+returns jsonb language sql as $$
+  select public.create_marketplace_order_from_cart(
+    _customer, _email, '+15145551234',
+    '{"first_name":"Cart","last_name":"Test","address":"123 Test Street",
+      "city":"Montreal","province":"QC","postal_code":"H2H2H2","country":"Canada"}'::jsonb,
+    null, '[{"product_id":"cccccccc-cccc-4ccc-8ccc-ccccccccccc9","quantity":1}]'::jsonb,
+    gen_random_uuid(), 'CARTONE'
+  );
+$$;
+select lives_ok($q$select pg_temp.discount_checkout(null,'guest@example.invalid')$q$,
+  'guest reserves the discount');
+select is((select inventory_quantity from public.products where slug = 'paid-cart-9'), 79,
+  'guest reserves one item');
+select throws_ok($q$select pg_temp.discount_checkout('11111111-1111-4111-8111-111111111111',
+  'GUEST@example.invalid')$q$, 'P0001', 'Promotion customer usage limit has been reached',
+  'account checkout includes the prior guest reservation');
+select is((select inventory_quantity from public.products where slug = 'paid-cart-9'), 79,
+  'declined promotion rolls back the additional stock reservation');
+select lives_ok($q$select pg_temp.discount_checkout('22222222-2222-4222-8222-222222222222',
+  'other@example.invalid')$q$, 'unrelated customer retains their own allowance');
+select throws_ok($q$select pg_temp.discount_checkout('22222222-2222-4222-8222-222222222222',
+  'changed@example.invalid')$q$, 'P0001', 'Promotion customer usage limit has been reached',
+  'account usage still counts after a contact change');
+select throws_ok($q$select pg_temp.discount_checkout(null,'other@example.invalid')$q$,
+  'P0001', 'Promotion customer usage limit has been reached',
+  'guest checkout includes the earlier account reservation');
+update public.promotion_redemptions set status='released', released_at=now()
+where code_snapshot='CARTONE' and customer_id is null;
+select lives_ok($q$select pg_temp.discount_checkout('11111111-1111-4111-8111-111111111111',
+  'guest@example.invalid')$q$, 'released discount no longer counts');
 
 select * from finish();
 rollback;

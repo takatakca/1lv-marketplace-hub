@@ -1,5 +1,9 @@
 # 1LV.CA — DEPLOYMENT PLAYBOOK
 
+## 2026-12-15 — Promotion usage and production checks
+
+Review the forward migration `20261215073000_promotion_customer_history.sql` after the receipt migration. The promotion predicate must match exactly once. Stop on drift. Compare the real ledger, the isolated restore and existing promotion limits before approved rollout. Revert application and schema together using the verified compatible backup.
+
 ## 2026-12-12 — Search and runtime readiness
 
 Use the [Coolify checklist](LIVE_CERTIFICATION_1LV.md) for the deployment. The standard HTTPS port is required for the dedicated Supabase endpoint. The internal Node port remains a separate setting. Verify that the schema RPC returns the expected scalar text, without conversion.
@@ -18,7 +22,7 @@ Use the [LIVE certification checklist](LIVE_CERTIFICATION_1LV.md) for the ordere
 
 The public settings RPC must return exactly one valid threshold, shipping fee and guest policy. Check free, paid and unavailable shipping states and confirm the order amount matches the server calculation before release.
 
-Do not activate before Matt approves. The app still uses the dedicated 1LV Supabase API and Auth contract. A private PostgreSQL instance by itself does not provide that contract. Reconcile grants, identity, storage, RPCs and the migration ledger on the approved target after verifying restoration. The expected schema marker is `20261212041500`. New migrations end in `040500` (checkout and cart), `041000` (saved addresses) and `041500` (receipts). Stop on source drift. Do not grant the retired bulk inventory function.
+Do not activate before Matt approves. The app still uses the dedicated 1LV Supabase API and Auth contract. A private PostgreSQL instance by itself does not provide that contract. Reconcile grants, identity, storage, RPCs and the migration ledger on the approved target after verifying restoration. The expected schema marker is `20261215073000`. New migrations end in `040500` (checkout and cart), `041000` (saved addresses), `041500` (receipts) and `073000` (promotion usage). Stop on source drift. Do not grant the retired bulk inventory function.
 
 Keep `TAKATAK_DRAIN_CRON_SECRET` synchronized between the protected Actions secret and the server. Set server-only `ORDER_RECEIPTS_SMTP_ENABLED=true`, `SMTP_HOST`, `SMTP_PORT` (587 with required STARTTLS or 465 with TLS), `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM` (one bare mailbox) in the approved runtime. The readiness check validates configuration without connecting. CI uses non-routable fixtures. Ensure automatic provider receipts will not duplicate app receipts before acceptance.
 

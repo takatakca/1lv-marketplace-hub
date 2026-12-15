@@ -1,5 +1,9 @@
 # 1LV.CA — PROJECT STATUS
 
+## 2026-12-15 — Promotion usage and production checks
+
+The [public check](https://github.com/takatakca/1lv-marketplace-hub/actions/runs/49279428722/job/152344476170) returned identical HTML for the home page and health endpoint at 07:20:48 UTC. Neither the live revision nor database readiness is proven. The isolated PostgreSQL promotion test reproduced the guest-to-account discrepancy before the change and passed ten calls afterwards.
+
 ## 2026-12-12 — Search and runtime readiness
 
 The PR now preserves accents in typed search terms and rejects incorrectly typed schema responses or a nonstandard database API port. See the [PR receipts](https://github.com/takatakca/1lv-marketplace-hub/pull/13) for verification against the candidate. No publication or new public probe during this change.

@@ -1,5 +1,9 @@
 # 1LV.CA — AGENT HANDOFF
 
+## 2026-12-15 — Promotion usage and production checks
+
+Continue draft #13. The checkout now includes guest reservations in the per-customer count. Check the latest CI receipt on issue #14 before relying on the new migration or removing the previous release. Verify the live target and restore first.
+
 ## 2026-12-12 — Search and runtime readiness
 
 PR #13 now tests accented searches from the intent parser through the URL schema, plus the health handler against simulated database replies. See the latest PR receipt for exact CI and local results. Keep the [Coolify routing and data requirements](LIVE_CERTIFICATION_1LV.md) in place.

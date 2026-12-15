@@ -1,5 +1,9 @@
 # 1LV.CA — ARCHITECTURE DECISIONS
 
+## 2026-12-15 — Promotion usage and production checks
+
+Per-customer promotion limits use the existing checkout email normalization and account ID, as first-order promotions do. A matching redemption counts once even when both fields agree. This affects discount eligibility only. No customer records are linked. The runtime no longer installs the unused MySQL and SQLite drivers. The Vite configuration still imports the Lovable build plugin.
+
 ## 2026-12-12 — Search and runtime readiness
 
 Search intent normalizes composed and decomposed accents to NFC and matches category hints as complete Unicode words. The schema RPC returns SQL text. Only the exact expected string from the dedicated HTTPS origin can establish database readiness. A numeric or wrapped marker cannot establish readiness.

@@ -1,5 +1,9 @@
 # 1LV.CA — TASK QUEUE
 
+## 2026-12-15 — Promotion usage and production checks
+
+Check the isolated pgTAP checkout tests and both runtime builds. Obtain read-only evidence for the 1lv.ca application, active image, port, ingress, source services and migration ledger. Match an isolated restore to the rollback plan. Keep deployment, scheduled writes and live acceptance on hold.
+
 ## 2026-12-12 — Search and runtime readiness
 
 After an authorized publication, verify typed searches from the search bar in French, English and Spanish, including accents and price filters. Verify the dedicated database origin, scalar schema marker, merchant isolation and the remaining [LIVE checks](LIVE_CERTIFICATION_1LV.md).
