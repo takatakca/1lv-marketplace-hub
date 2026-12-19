@@ -14,3 +14,9 @@ Line format: `YYYY-MM-DD | agent | branch → PR | status | what | next step`
 ## Brand rule
 
 Everything visual or written for TAKATAK follows `BRAND.md` (logo, colours, tagline, services). Electric blue on deep navy; never the old gold "TK" logo; green is for status only.
+
+## 1LV agent relay and release gate
+
+Start with `docs/AGENT_HANDOFF.md`, `docs/TASK_QUEUE.md`, the head SHA and open PRs. Keep `WORKLOG.md` and the five docs in sync after work. Existing `.agent/CONTINUATION.md` remains historical context.
+
+**Do not activate the recovered #8/#12 financial runtime in production** until the target 1LV Supabase migrations, authenticated JWT/RLS, Stripe test-mode payments, runtime security audit and MochaHost full-stack health gates are proven. Never assume GitHub CI equals production deployment. TAKATAK owns master identity; 1LV owns its own financial state and each merchant is tenant-scoped.

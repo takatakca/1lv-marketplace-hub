@@ -1,24 +1,39 @@
-import { Globe } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { setOneLvLanguage, useOneLvLanguage } from "@/hooks/use-1lv-language";
+import { languageText } from "@/lib/marketplace-language";
+
+const languages = [
+  ["FR", "Français"],
+  ["EN", "English"],
+  ["ES", "Español"],
+] as const;
 
 export function LanguageToggle() {
-  const [lang, setLang] = useState<"EN" | "FR">("EN");
+  const selected = useOneLvLanguage();
   useEffect(() => {
-    const v = (typeof window !== "undefined" && localStorage.getItem("1lvca:lang")) as "EN" | "FR" | null;
-    if (v) setLang(v);
-  }, []);
-  const next = () => {
-    const n = lang === "EN" ? "FR" : "EN";
-    setLang(n);
-    if (typeof window !== "undefined") localStorage.setItem("1lvca:lang", n);
-  };
+    document.documentElement.lang = selected.toLowerCase();
+  }, [selected]);
+
   return (
-    <button
-      onClick={next}
-      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-navy hover:bg-muted"
-      aria-label="Toggle language"
+    <div
+      role="group"
+      aria-label={languageText(selected)("Language", "Langue", "Idioma")}
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-white/40 bg-navy p-0.5 text-xs"
     >
-      <Globe size={15} /> {lang}
-    </button>
+      {languages.map(([code, name]) => (
+        <button
+          key={code}
+          type="button"
+          lang={code.toLowerCase()}
+          title={name}
+          aria-label={name}
+          aria-pressed={selected === code}
+          onClick={() => setOneLvLanguage(code)}
+          className="min-h-8 min-w-8 rounded px-1 font-bold text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white aria-pressed:bg-white aria-pressed:text-navy"
+        >
+          {code}
+        </button>
+      ))}
+    </div>
   );
 }

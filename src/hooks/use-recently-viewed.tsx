@@ -1,31 +1,28 @@
-import { useEffect, useState } from "react";
-
-const KEY = "1lvca:recent:v1";
-const MAX = 12;
+import { useCallback, useEffect, useState } from "react";
+import {
+  clearHistory,
+  readHistory,
+  rememberHistory,
+  subscribePrivacy,
+} from "@/lib/privacy-preferences";
 
 export function useRecentlyViewed() {
   const [ids, setIds] = useState<string[]>([]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) setIds(JSON.parse(raw));
-    } catch { /* noop */ }
+    const sync = () => setIds(readHistory("products"));
+    sync();
+    return subscribePrivacy(sync);
   }, []);
 
-  const push = (id: string) => {
-    if (typeof window === "undefined") return;
-    setIds((prev) => {
-      const next = [id, ...prev.filter((x) => x !== id)].slice(0, MAX);
-      try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* noop */ }
-      return next;
-    });
-  };
+  // This callback is an effect dependency on the product page. Keep its identity stable.
+  const push = useCallback((id: string) => {
+    setIds(rememberHistory("products", id));
+  }, []);
 
   const clear = () => {
     setIds([]);
-    try { localStorage.removeItem(KEY); } catch { /* noop */ }
+    clearHistory("products");
   };
 
   return { ids, push, clear };

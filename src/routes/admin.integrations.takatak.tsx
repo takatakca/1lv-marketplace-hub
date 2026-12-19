@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Activity } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CircleCheckBig, Clock3, LoaderCircle, Network, ShoppingBag, Store, TriangleAlert, Users } from "lucide-react";

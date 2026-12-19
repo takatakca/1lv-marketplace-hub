@@ -1,3 +1,5 @@
+import { useOneLvLanguage } from "@/hooks/use-1lv-language";
+import { languageText } from "@/lib/marketplace-language";
 import { useEffect, useState } from "react";
 
 function endOfDay() {
@@ -6,7 +8,8 @@ function endOfDay() {
   return d.getTime();
 }
 
-export function CountdownTimer({ label = "Ends in" }: { label?: string }) {
+export function CountdownTimer({ label }: { label?: string }) {
+  const defaultLabel = languageText(useOneLvLanguage())("Ends in", "Fin dans", "Termina en");
   const [mounted, setMounted] = useState(false);
   const [now, setNow] = useState(0);
   useEffect(() => {
@@ -23,10 +26,29 @@ export function CountdownTimer({ label = "Ends in" }: { label?: string }) {
 
   return (
     <div className="inline-flex items-center gap-2 text-xs font-bold text-deal">
-      <span className="uppercase tracking-wider text-muted-foreground">{label}</span>
-      <span suppressHydrationWarning className="rounded bg-deal px-1.5 py-0.5 font-mono text-deal-foreground">{mounted ? pad(h) : "--"}</span>:
-      <span suppressHydrationWarning className="rounded bg-deal px-1.5 py-0.5 font-mono text-deal-foreground">{mounted ? pad(m) : "--"}</span>:
-      <span suppressHydrationWarning className="rounded bg-deal px-1.5 py-0.5 font-mono text-deal-foreground">{mounted ? pad(s) : "--"}</span>
+      <span className="uppercase tracking-wider text-muted-foreground">
+        {label ?? defaultLabel}
+      </span>
+      <span
+        suppressHydrationWarning
+        className="rounded bg-deal px-1.5 py-0.5 font-mono text-deal-foreground"
+      >
+        {mounted ? pad(h) : "--"}
+      </span>
+      :
+      <span
+        suppressHydrationWarning
+        className="rounded bg-deal px-1.5 py-0.5 font-mono text-deal-foreground"
+      >
+        {mounted ? pad(m) : "--"}
+      </span>
+      :
+      <span
+        suppressHydrationWarning
+        className="rounded bg-deal px-1.5 py-0.5 font-mono text-deal-foreground"
+      >
+        {mounted ? pad(s) : "--"}
+      </span>
     </div>
   );
 }

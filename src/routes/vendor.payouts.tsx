@@ -20,7 +20,7 @@ import {
   listVendorPayouts,
   payoutStatusClass,
   payoutStatusLabel,
-  type PayoutRecord,
+  type VendorPayoutRecord,
 } from "@/services/payouts";
 
 function buildDemoPeriods(): PayoutPeriod[] {
@@ -50,7 +50,7 @@ function Page() {
   const [vendor, setVendor] = useState<VendorRecord | null>(null);
   const [stats, setStats] = useState<VendorStats | null>(null);
   const [periods, setPeriods] = useState<PayoutPeriod[] | null>(null);
-  const [payouts, setPayouts] = useState<PayoutRecord[]>([]);
+  const [payouts, setPayouts] = useState<VendorPayoutRecord[]>([]);
   const [loading, setLoading] = useState(!demo);
   const [connectStatus, setConnectStatus] = useState<ConnectStatus>("not_connected");
   const [connectBusy, setConnectBusy] = useState(false);
@@ -77,15 +77,15 @@ function Page() {
   }, [demo, user]);
 
   const useDemo = demo;
-  const s = demo
+  const s = useDemo
     ? { payoutAvailable: 845.2, payoutPending: 312.4, payoutLifetime: 18420, commission: 1840, gmv: 12480 }
-    : stats ?? { payoutAvailable: 0, payoutPending: 0, payoutLifetime: 0, commission: 0, gmv: 0 };
-  const rows: PayoutPeriod[] = demo ? buildDemoPeriods() : periods ?? [];
+    : stats ?? { payoutAvailable: 0, payoutPending: 0, payoutLifetime: 0, commission: 0, gmv: 0, orders: { total: 0, pending: 0, accepted: 0, processing: 0, shipped: 0, delivered: 0, cancelled: 0 } };
+  const rows: PayoutPeriod[] = useDemo ? buildDemoPeriods() : periods ?? [];
 
   const effectiveStatus: ConnectStatus = demo ? "not_connected" : connectStatus;
   const readiness =
     effectiveStatus === "enabled"
-      ? "This account is ready to receive payouts once transfer scheduling goes live."
+      ? "This account is payout-capable. Transfers follow the current marketplace payout settings and approval state."
       : effectiveStatus === "restricted"
         ? "Stripe still needs more information before charges or payouts can be enabled."
         : effectiveStatus === "onboarding"
@@ -138,7 +138,7 @@ function Page() {
   return (
     <div>
       <div className="mb-6">
-        {demo ? <DemoBanner label="Preview mode" /> : null}
+        {useDemo ? <DemoBanner label="Preview mode" /> : null}
         <h1 className="text-2xl font-bold text-navy md:text-3xl">Payouts</h1>
         <p className="mt-1 text-sm text-muted-foreground">Your earnings from delivered orders</p>
       </div>
@@ -164,11 +164,11 @@ function Page() {
       <div className="mt-8 rounded-xl border border-border bg-card p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold text-navy">
-            {payouts.length > 0 ? "Payout history" : demo ? "Payout history (preview estimates)" : "Payout history"}
+            {payouts.length > 0 ? "Payout history" : "Payout eligibility estimates"}
           </h2>
           <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
             <Info size={12} />{" "}
-            {payouts.length > 0 ? "Transfers are released manually by 1LV.CA." : "No payout records issued yet."}
+            {payouts.length > 0 ? "Transfer status reflects the recorded payout workflow." : "No payout records issued yet."}
           </span>
         </div>
         {loading ? (
@@ -247,8 +247,8 @@ function Page() {
             </p>
           </div>
         ) : (
-          <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-            No payout activity yet. Earnings will appear after paid orders are delivered.
+          <div className="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground">
+            No payout records or delivered-order estimates yet.
           </div>
         )}
       </div>
@@ -306,12 +306,12 @@ function Page() {
 
         {connectNotice && <p className="mt-2 text-xs text-deal">{connectNotice}</p>}
         <p className="mt-2 text-xs text-muted-foreground">
-          Automatic transfers are not enabled yet — onboarding only prepares the payout account.
+          Stripe onboarding prepares the payout account. Transfer timing and automation follow the marketplace payout settings.
         </p>
       </div>
 
       <div className="mt-8 rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
-        Commission rate: <span className="font-semibold text-navy">{demo ? "10% preview" : vendor ? `${Math.round(Number(vendor.commission_rate) * 100)}%` : "—"}</span> of GMV ({formatCAD(s.gmv)} lifetime).
+        Commission rate: <span className="font-semibold text-navy">{vendor ? `${Math.round(Number(vendor.commission_rate) * 100)}%` : demo ? "10%" : "—"}</span> of GMV ({formatCAD(s.gmv)} lifetime).
       </div>
     </div>
   );

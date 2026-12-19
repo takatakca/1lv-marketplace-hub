@@ -1,0 +1,62 @@
+name: 1LV live production health
+
+# Read-only verification: two HTTPS GETs and the main reference before/after.
+# Never deploy, mutate a database, or send credentials to the storefront.
+on:
+  push:
+    branches:
+      - recovery/marketplace-consolidation-20261205
+    paths:
+      - .github/workflows/production-live-health.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    name: Public site, runtime, database and live commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Verify proof parser without network
+        run: node scripts/live-production-proof-tests.mjs
+      - name: Verify current 1LV production release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          main_sha() {
+            curl --fail --silent --show-error --proto '=https' --max-time 20 \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" -H "Cache-Control: no-cache" \
+              https://api.github.com/repos/takatakca/1lv-marketplace-hub/git/ref/heads/main \
+              | jq -er '.object.sha'
+          }
+          before="$(main_sha)"
+          if [[ ! "$before" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "FAIL: Could not resolve full initial main SHA."
+            exit 1
+          fi
+          workdir="$(mktemp -d)"
+          trap 'rm -rf -- "$workdir"' EXIT
+          probe() {
+            curl --silent --show-error --proto '=https' --max-time 25 \
+              --max-filesize 2097152 \
+              --header 'Cache-Control: no-cache' --header "Accept: $3" \
+              --dump-header "$workdir/$1.headers" \
+              --output "$workdir/$1.body" \
+              --write-out '%{http_code}\n' \
+              "$2" >"$workdir/$1.status"
+          }
+          probe root https://1lv.ca/ 'text/html'
+          probe health https://1lv.ca/api/public/health 'application/json'
+          after="$(main_sha)"
+          node scripts/live-production-proof.mjs "$workdir" "$before" "$after"
