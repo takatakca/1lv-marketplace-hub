@@ -1,3 +1,11 @@
+## 2026-12-20 Passe Taktak (Claude, local seulement)
+
+- Base main `c8eb112`. `npm run check:architecture` PASS (revision 32/32, release/proof tests). `npm audit --omit=dev`: 1 moderate (semver) -> 0 apres `npm audit fix` sans `--force` (package-lock.json seulement).
+- Constat non corrige: `npm run lint` = 4005 erreurs, toutes `prettier/prettier` (formatage, aucune regle de code); `tsc --noEmit` = 52 erreurs identiques avant/apres le correctif (module `@lovable.dev/vite-tanstack-config` et types node introuvables dans cet environnement); `npm run build` ne s'execute pas ici pour la meme raison. Non certifie: build, typecheck, CI, Supabase/RLS, Stripe test, MochaHost, LIVE.
+- Aucune PR, aucun merge, aucun deploiement. Le runtime financier recupere (#8/#12) n'est pas active.
+
+---
+
 # 1LV.CA — AGENT HANDOFF
 
 ## 2026-12-15 — Promotion usage and production checks

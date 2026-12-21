@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-20 | Claude (Taktak) | taktak/semver-audit-fix-20261220 | done, no PR | audit semver moderate fixed (lockfile only); architecture checks PASS | Matt's YES for PR; build/typecheck need real install
+
 - 2026-12-15 | Codex | recovery/marketplace-consolidation-20261205 → PR #13 | PR #13 draft, LIVE blocked | Count guest discounts across sign-in, test stock rollback and omit unused SQL drivers | Verify CI on #14, confirm Coolify routing and isolated restore.
 
 - 2026-12-14 | ChatGPT GPT-6 | recovery/marketplace-consolidation-20261205 → PR #13 | blocked: owner-only production access | Fresh GET probe at 08:29 HNE still returns identical storefront HTML at / and /api/public/health; outbox secret absent, inventory workflow absent from main, deploy.yml targets MochaHost while operations notes identify Coolify VPS2 | Owner to grant authorized read-only access to the actual Coolify app and dedicated Supabase DB, confirm deploy target and backup/restore; then request separate release authorization
